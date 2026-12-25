@@ -25,3 +25,4 @@ Performant Purchase Orders is in development and not yet released.
 * Block checkout: the method shows your terms and the "Purchase order number" field, required or optional. A missing or invalid number, or a customer not approved, is refused before the order is placed, including a checkout request sent by hand.
 * The purchase order number on the order-received page, My Account → View order and every order email, and your terms on the order-received page and the customer's on-hold email. Nothing is shown when an order has no number. Themes can override it in `performant-purchase-orders/order/po-number.php`.
 * Uninstall removes the settings, every approval and the data version, on every site of a network. Purchase order numbers stay on orders.
+* Order screen: a "Purchase order" box where shop staff edit the PO number, with an order note of the change. It is also there on orders you create in the admin.
