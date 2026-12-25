@@ -1,0 +1,113 @@
+<?php
+/**
+ * Activation, schema version, privacy-policy text and uninstall (SPEC §14, CORE C12).
+ *
+ * The file must parse on old PHP: uninstall.php requires it directly, and uninstall can run on a site whose PHP no longer
+ * meets the floor. No PHP 8 syntax, no typed properties.
+ *
+ * @package Performant\PurchaseOrders
+ */
+
+namespace Performant\PurchaseOrders;
+
+/**
+ * Keeps the stored data in step with the code, and removes it on uninstall.
+ */
+final class Lifecycle {
+
+	const DB_VERSION      = '1';
+	const VERSION_OPTION  = 'perfpo_db_version';
+	const SETTINGS_OPTION = 'woocommerce_perfpo_account_settings';
+	const APPROVAL_META   = 'perfpo_approved';
+	const PLUGIN_NAME     = 'Performant Purchase Orders';
+
+	/**
+	 * Activation: record the schema version for the current site. Writes no settings (the method stays
+	 * disabled until the owner enables it) and approves no one (SPEC §6, Must never 6). On network
+	 * activation, other sites get theirs from maybe_upgrade() on their first load: a network can have
+	 * thousands of sites, too many to loop over here.
+	 *
+	 * @param bool $network_wide Whether the plugin is being network-activated (unused, see above).
+	 * @return void
+	 */
+	public static function activate( $network_wide = false ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- WordPress passes it.
+		self::maybe_upgrade();
+	}
+
+	/**
+	 * Run the migrations when the stored schema version is missing or older, then store the new one.
+	 * Never resets settings or approvals (SPEC §14). The option is autoloaded, so this costs no query.
+	 *
+	 * @return void
+	 */
+	public static function maybe_upgrade() {
+		$stored = get_option( self::VERSION_OPTION );
+		if ( is_string( $stored ) && version_compare( $stored, self::DB_VERSION, '>=' ) ) {
+			return;
+		}
+		self::migrate( is_string( $stored ) ? $stored : '0' );
+		update_option( self::VERSION_OPTION, self::DB_VERSION, true );
+	}
+
+	/**
+	 * The migrations from a stored schema version to DB_VERSION. Version 1 is the first schema, so
+	 * there is nothing to migrate yet; a later version adds its step here, guarded by version_compare().
+	 *
+	 * @param string $from The stored schema version ('0' when there was none).
+	 * @return void
+	 */
+	private static function migrate( $from ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Used by later migrations.
+	}
+
+	/**
+	 * Suggest the privacy-policy text (Settings → Privacy), SPEC §13.
+	 *
+	 * @return void
+	 */
+	public static function privacy_policy() {
+		if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
+			return;
+		}
+		$text = __( 'When you place an order with Pay on account, the purchase order number you enter is saved with your order. It is shown on your order, in your order emails and to the store\'s staff, and it stays with the order as part of the store\'s accounting records until the store anonymises the order. It is included when you ask for an export of your personal data.', 'performant-purchase-orders' )
+			. "\n\n"
+			. __( 'If the store approves your account to pay on account, that approval is kept with your account on this site. It is included in an export of your personal data and removed when your personal data is erased. This plugin sends nothing to anyone outside this site.', 'performant-purchase-orders' );
+		wp_add_privacy_policy_content( self::PLUGIN_NAME, wp_kses_post( wpautop( $text, false ) ) );
+	}
+
+	/**
+	 * Remove the settings, every approval and the schema version, on every site of a network. Order
+	 * meta (the PO numbers) stays: orders are the store's accounting records (SPEC §9 Data, §14).
+	 *
+	 * @return void
+	 */
+	public static function uninstall() {
+		if ( ! is_multisite() ) {
+			self::uninstall_site();
+			return;
+		}
+		$site_ids = get_sites(
+			array(
+				'fields' => 'ids',
+				'number' => 0,
+			)
+		);
+		foreach ( $site_ids as $site_id ) {
+			switch_to_blog( (int) $site_id );
+			self::uninstall_site();
+			restore_current_blog();
+		}
+	}
+
+	/**
+	 * Remove this plugin's data from the current site.
+	 *
+	 * @return void
+	 */
+	private static function uninstall_site() {
+		global $wpdb;
+		delete_option( self::SETTINGS_OPTION );
+		delete_option( self::VERSION_OPTION );
+		// The approval is a user option: its key carries the site's table prefix (SPEC §9 Data).
+		delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . self::APPROVAL_META, '', true );
+	}
+}
