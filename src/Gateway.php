@@ -45,11 +45,12 @@ class Gateway extends \WC_Payment_Gateway {
 	}
 
 	/**
-	 * The fields are printed by the checkout components; nothing here yet.
+	 * The terms and the PO number field on the classic checkout and Pay for order (F2, F3).
 	 *
 	 * @return void
 	 */
 	public function payment_fields() {
+		Checkout\ClassicCheckout::render();
 	}
 
 	/**

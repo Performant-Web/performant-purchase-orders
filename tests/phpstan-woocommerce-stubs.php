@@ -71,6 +71,9 @@ function WC() {}
 /** @return WC_Order|false */
 function wc_get_order( $the_order = false ) {}
 
+/** @return void */
+function wc_get_template( $template_name, $args = array(), $template_path = '', $default_path = '' ) {}
+
 function wc_add_notice( $message, $notice_type = 'success', $data = array() ) {}
 
 function wc_maybe_reduce_stock_levels( $order_id ) {}
