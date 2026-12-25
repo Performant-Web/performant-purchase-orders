@@ -175,7 +175,7 @@ v1 is done when every box is checked.
 
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
 | --- | --- | --- | --- |
-| Gateway settings: `enabled`, `title`, `terms`, `po_field`, `roles` | WooCommerce's gateway option `woocommerce_perfpo_account_settings` (autoload on, under 1 KB) | disabled, "Pay on account", empty, `required`, none | yes |
+| Gateway settings: `enabled`, `title`, `terms`, `po_field`, `roles` | WooCommerce's gateway option `woocommerce_perfpo_account_settings` (autoload on, under 1 KB; written as `enabled` = `no` on activation and by the schema 2 migration, because WooCommerce builds every gateway on front-end pages and a missing option costs a query) | disabled, "Pay on account", empty, `required`, none | yes |
 | A customer's approval | user option `perfpo_approved` (`1`; stored per site: key carries the site's table prefix on multisite) | none | yes |
 | An order's PO number | order meta `_perfpo_po_number` (HPOS or classic; one string, up to 50 characters) | none | **no**: orders are the store's accounting records, and the number stays on them |
 | Schema version | option `perfpo_db_version` (autoload on; CORE C12) | set on activation | yes |

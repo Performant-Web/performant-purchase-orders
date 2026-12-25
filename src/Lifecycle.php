@@ -15,15 +15,15 @@ namespace Performant\PurchaseOrders;
  */
 final class Lifecycle {
 
-	const DB_VERSION      = '1';
+	const DB_VERSION      = '2';
 	const VERSION_OPTION  = 'perfpo_db_version';
 	const SETTINGS_OPTION = 'woocommerce_perfpo_account_settings';
 	const APPROVAL_META   = 'perfpo_approved';
 	const PLUGIN_NAME     = 'Performant Purchase Orders';
 
 	/**
-	 * Activation: record the schema version for the current site. Writes no settings (the method stays
-	 * disabled until the owner enables it) and approves no one (SPEC §6, Must never 6). On network
+	 * Activation: record the schema version and the disabled default settings for the current site (the
+	 * method stays disabled until the owner enables it) and approve no one (SPEC §6, Must never 6). On network
 	 * activation, other sites get theirs from maybe_upgrade() on their first load: a network can have
 	 * thousands of sites, too many to loop over here.
 	 *
@@ -50,13 +50,19 @@ final class Lifecycle {
 	}
 
 	/**
-	 * The migrations from a stored schema version to DB_VERSION. Version 1 is the first schema, so
-	 * there is nothing to migrate yet; a later version adds its step here, guarded by version_compare().
+	 * The migrations from a stored schema version to DB_VERSION, each guarded by version_compare().
+	 *
+	 * Version 2: the settings option exists, disabled, and is autoloaded. WooCommerce builds every gateway on
+	 * every front-end page (the block checkout's payment registry), and a missing option costs a query each
+	 * time (SPEC §10, Must never 8). add_option() never overwrites settings the owner saved.
 	 *
 	 * @param string $from The stored schema version ('0' when there was none).
 	 * @return void
 	 */
-	private static function migrate( $from ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Used by later migrations.
+	private static function migrate( $from ) {
+		if ( version_compare( $from, '2', '<' ) ) {
+			add_option( self::SETTINGS_OPTION, array( 'enabled' => 'no' ), '', true );
+		}
 	}
 
 	/**
