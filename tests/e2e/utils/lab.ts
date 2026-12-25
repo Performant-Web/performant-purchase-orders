@@ -108,3 +108,7 @@ export function ordersByPaymentMethod( method: string ): number[] {
 	);
 	return JSON.parse( json || '[]' ) as number[];
 }
+
+export function orderStatus( orderId: number ): string {
+	return wp( `eval 'echo wc_get_order( ${ Number( orderId ) } )->get_status();'` );
+}

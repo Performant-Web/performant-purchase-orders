@@ -21,4 +21,5 @@ Performant Purchase Orders is in development and not yet released.
 * Needs WooCommerce 11.2 or newer; otherwise a notice on the Plugins screen and nothing else runs.
 * Suggested privacy-policy text under Settings → Privacy.
 * Pay on account payment method under WooCommerce → Settings → Payments. Offered only to customers you approve and checked again when the order is placed. Orders are put on hold with a note and the purchase order number; stock is reduced as for any on-hold order. It never takes or refunds money.
+* Classic checkout and Pay for order: the method shows your terms and a "Purchase order number" field, required or optional. A missing or invalid number, or a customer no longer approved, is refused before any order is created. Themes can override the field in `performant-purchase-orders/checkout/po-field.php`.
 * Uninstall removes the settings, every approval and the data version, on every site of a network. Purchase order numbers stay on orders.

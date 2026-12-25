@@ -73,6 +73,8 @@ if ( ! function_exists( __NAMESPACE__ . '\\run' ) ) {
 		return array(
 			'woocommerce_ship_to_countries' => 'disabled',
 			'woocommerce_calc_taxes'        => 'no',
+			// A new store is "coming soon": customers who are not staff would see that page, not the checkout.
+			'woocommerce_coming_soon'       => 'no',
 		);
 	}
 

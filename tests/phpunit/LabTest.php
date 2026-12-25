@@ -19,6 +19,7 @@ class LabTest extends WP_UnitTestCase {
 		'woocommerce_ship_to_countries',
 		'woocommerce_calc_taxes',
 		'woocommerce_cheque_settings',
+		'woocommerce_coming_soon',
 	);
 
 	public function set_up() {

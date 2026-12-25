@@ -47,6 +47,9 @@ final class Plugin {
 		add_filter( 'woocommerce_payment_gateways', array( self::class, 'register_gateway' ) );
 		add_filter( 'woocommerce_available_payment_gateways', array( Gateway::class, 'filter_available' ) );
 
+		// Before WooCommerce creates the order, so a refused classic checkout leaves no order (F1, F2).
+		add_action( 'woocommerce_after_checkout_validation', array( Checkout\ClassicCheckout::class, 'validate' ), 10, 2 );
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
