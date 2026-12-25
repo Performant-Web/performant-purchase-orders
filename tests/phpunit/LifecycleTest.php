@@ -23,12 +23,13 @@ class LifecycleTest extends WP_UnitTestCase {
 		delete_option( self::SETTINGS );
 	}
 
-	public function test_activate_on_a_fresh_site_sets_the_version_and_nothing_else() {
+	public function test_activate_on_a_fresh_site_sets_the_version_and_disabled_settings_only() {
 		Lifecycle::activate();
 
-		$this->assertSame( '1', get_option( Lifecycle::VERSION_OPTION ) );
+		$this->assertSame( '2', get_option( Lifecycle::VERSION_OPTION ) );
 		$this->assertTrue( $this->is_autoloaded( Lifecycle::VERSION_OPTION ) );
-		$this->assertFalse( get_option( self::SETTINGS ) );
+		$this->assertSame( array( 'enabled' => 'no' ), get_option( self::SETTINGS ) );
+		$this->assertTrue( $this->is_autoloaded( self::SETTINGS ) );
 		$this->assertSame( 0, $this->approval_count() );
 
 		$before = $this->our_options();
@@ -58,7 +59,7 @@ class LifecycleTest extends WP_UnitTestCase {
 
 		Lifecycle::maybe_upgrade();
 
-		$this->assertSame( '1', get_option( Lifecycle::VERSION_OPTION ) );
+		$this->assertSame( '2', get_option( Lifecycle::VERSION_OPTION ) );
 		$this->assertSame( $settings, get_option( self::SETTINGS ) );
 		$this->assertSame( '1', get_user_option( 'perfpo_approved', $user ) );
 	}
@@ -67,7 +68,22 @@ class LifecycleTest extends WP_UnitTestCase {
 		return array(
 			'missing' => array( null ),
 			'zero'    => array( '0' ),
+			'one'     => array( '1' ),
 		);
+	}
+
+	/**
+	 * From version 1 with no saved settings: the disabled defaults, autoloaded, so building the gateway on a
+	 * front-end page costs no query (SPEC §10).
+	 */
+	public function test_upgrade_from_one_adds_disabled_autoloaded_settings() {
+		update_option( Lifecycle::VERSION_OPTION, '1', true );
+
+		Lifecycle::maybe_upgrade();
+
+		$this->assertSame( array( 'enabled' => 'no' ), get_option( self::SETTINGS ) );
+		$this->assertTrue( $this->is_autoloaded( self::SETTINGS ) );
+		$this->assertSame( 0, $this->approval_count() );
 	}
 
 	public function test_privacy_policy_text_is_suggested() {

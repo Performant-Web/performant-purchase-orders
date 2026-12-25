@@ -17,7 +17,8 @@ Performant Purchase Orders is in development and not yet released.
 
 = 0.1.0 =
 * In development.
-* Activation records the data version and changes nothing else: the method stays off and no one is approved until you choose.
+* Activation records the data version and the method's settings, switched off: the method stays off and no one is approved until you choose.
 * Needs WooCommerce 11.2 or newer; otherwise a notice on the Plugins screen and nothing else runs.
 * Suggested privacy-policy text under Settings → Privacy.
+* Pay on account payment method under WooCommerce → Settings → Payments. Offered only to customers you approve and checked again when the order is placed. Orders are put on hold with a note and the purchase order number; stock is reduced as for any on-hold order. It never takes or refunds money.
 * Uninstall removes the settings, every approval and the data version, on every site of a network. Purchase order numbers stay on orders.

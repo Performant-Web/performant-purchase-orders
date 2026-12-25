@@ -43,10 +43,27 @@ final class Plugin {
 
 		add_action( 'admin_init', array( Lifecycle::class, 'privacy_policy' ) );
 
+		// Gateway.php loads only when WooCommerce builds its gateway list (Must never 8).
+		add_filter( 'woocommerce_payment_gateways', array( self::class, 'register_gateway' ) );
+		add_filter( 'woocommerce_available_payment_gateways', array( Gateway::class, 'filter_available' ) );
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
 		do_action( 'perfpo_loaded' );
+	}
+
+	/**
+	 * Add Pay on account to WooCommerce's payment methods.
+	 *
+	 * @param mixed $gateways The gateway classes or objects WooCommerce knows.
+	 * @return mixed
+	 */
+	public static function register_gateway( $gateways ) {
+		if ( is_array( $gateways ) ) {
+			$gateways[] = Gateway::class;
+		}
+		return $gateways;
 	}
 
 	/**
