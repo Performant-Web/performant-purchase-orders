@@ -59,6 +59,11 @@ final class Plugin {
 		// The number and the terms on the order pages and in the emails (F3).
 		Display::register();
 
+		// The PO number box on the order edit screen (F4).
+		if ( is_admin() ) {
+			Admin\OrderScreen::register();
+		}
+
 		/**
 		 * Fires once the plugin has booted.
 		 */

@@ -79,3 +79,12 @@ function wc_get_template( $template_name, $args = array(), $template_path = '', 
 function wc_add_notice( $message, $notice_type = 'success', $data = array() ) {}
 
 function wc_maybe_reduce_stock_levels( $order_id ) {}
+
+class WC_Admin_Meta_Boxes {
+	/** @return void */
+	public static function add_error( $text ) {}
+}
+
+function wc_get_container() {}
+
+function wc_get_page_screen_id( $type ) {}
