@@ -12,6 +12,8 @@ class WC_Order {
 	public function get_id() {}
 	/** @return mixed */
 	public function get_meta( $key = '', $single = true ) {}
+	/** @return string */
+	public function get_payment_method() {}
 	public function update_meta_data( $key, $value ) {}
 	public function delete_meta_data( $key ) {}
 	public function save() {}

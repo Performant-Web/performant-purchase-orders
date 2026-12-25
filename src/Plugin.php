@@ -56,6 +56,9 @@ final class Plugin {
 		add_action( 'woocommerce_rest_checkout_process_payment_with_context', array( Checkout\BlockCheckout::class, 'process_payment' ), 10, 2 );
 		add_filter( 'rest_request_before_callbacks', array( Checkout\BlockCheckout::class, 'refuse_forged' ), 10, 3 );
 
+		// The number and the terms on the order pages and in the emails (F3).
+		Display::register();
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
