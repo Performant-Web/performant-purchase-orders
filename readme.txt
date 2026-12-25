@@ -1,0 +1,19 @@
+=== Performant Purchase Orders ===
+Tags: purchase order, pay on account, invoice payment, b2b, woocommerce
+Requires at least: 6.8
+Tested up to: 7.2
+Requires PHP: 8.0
+Stable tag: 0.1.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Let customers you approve order on account: a purchase order number at checkout, your terms, and the number on the order, emails and invoices.
+
+== Description ==
+
+Performant Purchase Orders is in development and not yet released.
+
+== Changelog ==
+
+= 0.1.0 =
+* In development.

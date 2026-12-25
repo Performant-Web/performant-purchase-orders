@@ -1,0 +1,13 @@
+{
+	"_note": "The repo's About box, kept in code (factory#317): the description is the plugin's one-liner, identical in README.md, readme.txt and the website's plugin page (website#111). Applied to the repo settings by hand until the repo-meta workflow exists.",
+	"description": "Let customers you approve order on account: a purchase order number at checkout, your terms, and the number on the order, emails and invoices.",
+	"homepage": "https://performantweb.com/plugins/purchase-orders",
+	"topics": [
+		"wordpress",
+		"wordpress-plugin",
+		"woocommerce",
+		"purchase-order",
+		"b2b",
+		"payment-gateway"
+	]
+}
