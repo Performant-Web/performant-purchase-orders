@@ -62,6 +62,7 @@ final class Plugin {
 		// The PO number box on the order edit screen (F4).
 		if ( is_admin() ) {
 			Admin\OrderScreen::register();
+			Admin\UserScreens::register();
 		}
 
 		/**
