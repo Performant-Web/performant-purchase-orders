@@ -28,6 +28,9 @@ define( 'PERFPO_FILE', __FILE__ );
 define( 'PERFPO_DIR', __DIR__ );
 
 require_once __DIR__ . '/src/Requirements.php';
+require_once __DIR__ . '/src/Lifecycle.php';
+
+register_activation_hook( PERFPO_FILE, array( 'Performant\\PurchaseOrders\\Lifecycle', 'activate' ) );
 
 if ( ! Performant\PurchaseOrders\Requirements::are_met( PHP_VERSION, get_bloginfo( 'version' ) ) ) {
 	// The message is translated at display time (translations can't load this early), on the Plugins screen only.

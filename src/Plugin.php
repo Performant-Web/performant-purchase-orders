@@ -28,8 +28,20 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		Lifecycle::maybe_upgrade();
+
 		// The action fires only when WooCommerce is active, at its init, which comes after plugins_loaded.
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
+
+		// WordPress blocks activation without WooCommerce (Requires Plugins), but WooCommerce can be older
+		// than the floor or deactivated later: then a notice on the Plugins screen and a clean stop (SPEC §14).
+		// The message is translated when the notice renders: translating at plugins_loaded is too early.
+		if ( ! Requirements::woocommerce_is_met( defined( 'WC_VERSION' ) ? WC_VERSION : null ) ) {
+			add_action( 'admin_notices', array( Requirements::class, 'render_woocommerce_notice' ) );
+			return;
+		}
+
+		add_action( 'admin_init', array( Lifecycle::class, 'privacy_policy' ) );
 
 		/**
 		 * Fires once the plugin has booted.

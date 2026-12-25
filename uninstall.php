@@ -1,6 +1,6 @@
 <?php
 /**
- * Uninstall. Nothing is stored yet; each component that stores data adds its cleanup here (SPEC §14).
+ * Uninstall: removes the gateway settings, every approval and the schema version (SPEC §14).
  *
  * @package Performant\PurchaseOrders
  */
@@ -10,3 +10,7 @@
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
+
+require_once __DIR__ . '/src/Lifecycle.php';
+
+Performant\PurchaseOrders\Lifecycle::uninstall();

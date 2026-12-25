@@ -17,3 +17,7 @@ Performant Purchase Orders is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* Activation records the data version and changes nothing else: the method stays off and no one is approved until you choose.
+* Needs WooCommerce 11.2 or newer; otherwise a notice on the Plugins screen and nothing else runs.
+* Suggested privacy-policy text under Settings → Privacy.
+* Uninstall removes the settings, every approval and the data version, on every site of a network. Purchase order numbers stay on orders.
