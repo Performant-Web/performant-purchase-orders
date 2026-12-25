@@ -25,6 +25,71 @@ final class OrderScreen {
 	public static function register(): void {
 		add_action( 'add_meta_boxes', array( self::class, 'add_box' ) );
 		add_action( 'woocommerce_process_shop_order_meta', array( self::class, 'save' ), 10, 2 );
+
+		// The Orders list column, on HPOS and on classic storage (WooCommerce 11.4 names both hooks).
+		add_filter( 'manage_woocommerce_page_wc-orders_columns', array( self::class, 'add_column' ) );
+		add_filter( 'manage_edit-shop_order_columns', array( self::class, 'add_column' ) );
+		add_action( 'manage_woocommerce_page_wc-orders_custom_column', array( self::class, 'print_cell' ), 10, 2 );
+		add_action( 'manage_shop_order_posts_custom_column', array( self::class, 'print_cell' ), 10, 2 );
+
+		// Staff search by the number: WooCommerce's own LIKE match on the meta key.
+		add_filter( 'woocommerce_order_table_search_query_meta_keys', array( self::class, 'add_search_key' ) );
+		add_filter( 'woocommerce_shop_order_search_fields', array( self::class, 'add_search_key' ) );
+	}
+
+	/**
+	 * Put the PO number column right after the status column.
+	 *
+	 * @param mixed $columns Column key => heading.
+	 * @return mixed
+	 */
+	public static function add_column( $columns ) {
+		if ( ! is_array( $columns ) ) {
+			return $columns;
+		}
+		$heading = __( 'PO number', 'performant-purchase-orders' );
+		$result  = array();
+		$placed  = false;
+		foreach ( $columns as $key => $label ) {
+			$result[ $key ] = $label;
+			if ( 'order_status' === $key ) {
+				$result['perfpo_po_number'] = $heading;
+				$placed                     = true;
+			}
+		}
+		if ( ! $placed ) {
+			$result['perfpo_po_number'] = $heading;
+		}
+		return $result;
+	}
+
+	/**
+	 * Print the cell, from the order WooCommerce already loaded.
+	 *
+	 * @param mixed $column      The column key.
+	 * @param mixed $order_or_id The order (HPOS) or the post id (classic).
+	 */
+	public static function print_cell( $column, $order_or_id = null ): void {
+		if ( 'perfpo_po_number' !== $column ) {
+			return;
+		}
+		$order = $order_or_id instanceof WC_Order ? $order_or_id : wc_get_order( (int) $order_or_id );
+		if ( $order instanceof WC_Order ) {
+			echo esc_html( OrderMeta::get( $order ) );
+		}
+	}
+
+	/**
+	 * Add the number's meta key to the keys WooCommerce searches.
+	 *
+	 * @param mixed $keys The searched meta keys.
+	 * @return mixed
+	 */
+	public static function add_search_key( $keys ) {
+		if ( is_array( $keys ) && ! in_array( OrderMeta::KEY, $keys, true ) ) {
+			$keys[] = OrderMeta::KEY;
+		}
+		return $keys;
 	}
 
 	/**
