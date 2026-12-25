@@ -50,6 +50,12 @@ final class Plugin {
 		// Before WooCommerce creates the order, so a refused classic checkout leaves no order (F1, F2).
 		add_action( 'woocommerce_after_checkout_validation', array( Checkout\ClassicCheckout::class, 'validate' ), 10, 2 );
 
+		// The block checkout: the method, the payment step (before WooCommerce's legacy handler at 999), and a
+		// forged Store API checkout refused before it touches an order (F1, F2).
+		add_action( 'woocommerce_blocks_payment_method_type_registration', array( Checkout\BlockCheckout::class, 'register' ) );
+		add_action( 'woocommerce_rest_checkout_process_payment_with_context', array( Checkout\BlockCheckout::class, 'process_payment' ), 10, 2 );
+		add_filter( 'rest_request_before_callbacks', array( Checkout\BlockCheckout::class, 'refuse_forged' ), 10, 3 );
+
 		/**
 		 * Fires once the plugin has booted.
 		 */

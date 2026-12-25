@@ -11,3 +11,4 @@ parameters:
 	bootstrapFiles:
 		- tests/phpstan-bootstrap.php
 		- tests/phpstan-woocommerce-stubs.php
+		- tests/phpstan-woocommerce-blocks-stubs.php
