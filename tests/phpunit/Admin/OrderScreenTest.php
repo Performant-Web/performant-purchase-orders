@@ -127,4 +127,69 @@ class OrderScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'name="perfpo_po_nonce"', $html );
 		$this->assertStringContainsString( 'name="perfpo_po_number"', $html );
 	}
+
+	public function test_column_comes_right_after_status() {
+		OrderScreen::register(); // Plugin::boot() does this only in the admin.
+		$in = array(
+			'cb'           => '',
+			'order_number' => 'Order',
+			'order_status' => 'Status',
+			'order_total'  => 'Total',
+		);
+		$this->assertSame(
+			array( 'cb', 'order_number', 'order_status', 'perfpo_po_number', 'order_total' ),
+			array_keys( OrderScreen::add_column( $in ) )
+		);
+		$this->assertSame( 'PO number', OrderScreen::add_column( $in )['perfpo_po_number'] );
+		$this->assertTrue( has_filter( 'manage_woocommerce_page_wc-orders_columns' ) !== false );
+		$this->assertTrue( has_filter( 'manage_edit-shop_order_columns' ) !== false );
+	}
+
+	public function test_cell_prints_escaped_number_or_nothing() {
+		ob_start();
+		OrderScreen::print_cell( 'perfpo_po_number', $this->order( 'PO & 7' ) );
+		$this->assertSame( 'PO &amp; 7', ob_get_clean() );
+		ob_start();
+		OrderScreen::print_cell( 'perfpo_po_number', $this->order() );
+		OrderScreen::print_cell( 'other', $this->order( 'PO-1' ) );
+		$this->assertSame( '', ob_get_clean() );
+	}
+
+	public function test_search_finds_by_whole_or_part_of_the_number() {
+		OrderScreen::register(); // Plugin::boot() does this only in the admin.
+		$hit  = $this->order( 'PO-5520' );
+		$miss = $this->order( 'PO-9' );
+		$hpos = \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
+		$ids  = static fn( string $term ): array => array_map(
+			'intval',
+			$hpos
+				? (array) wc_get_orders(
+					array(
+						's'      => $term,
+						'return' => 'ids',
+						'limit'  => -1,
+					)
+				)
+				: (array) wc_order_search( $term )
+		);
+		$this->assertContains( $hit->get_id(), $ids( 'PO-5520' ) );
+		$this->assertContains( $hit->get_id(), $ids( '5520' ) );
+		$this->assertNotContains( $miss->get_id(), $ids( '5520' ) );
+		$this->assertSame( array(), $ids( 'ZZ-404' ) );
+	}
+
+	public function test_column_adds_no_queries_for_50_loaded_orders() {
+		global $wpdb;
+		for ( $i = 0; $i < 50; $i++ ) {
+			$this->order( 'PO-' . $i );
+		}
+		$orders = wc_get_orders( array( 'limit' => 50 ) );
+		$before = $wpdb->num_queries;
+		ob_start();
+		foreach ( $orders as $order ) {
+			OrderScreen::print_cell( 'perfpo_po_number', $order );
+		}
+		ob_end_clean();
+		$this->assertSame( 0, $wpdb->num_queries - $before );
+	}
 }
