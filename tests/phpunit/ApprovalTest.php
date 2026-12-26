@@ -17,11 +17,15 @@ use WP_UnitTestCase;
 class ApprovalTest extends WP_UnitTestCase {
 
 	/**
-	 * The capabilities a store manager has, given here and taken away again: WooCommerce grants manage_woocommerce on
-	 * install, which the test database does not get. promote_users is what core needs on multisite, where edit_user is
-	 * network-wide (see Approval::may_edit()); a shop manager there needs it from the owner.
+	 * The capabilities each role has here, given and taken away again. WooCommerce grants manage_woocommerce to a shop
+	 * manager on install, which the test database does not get. promote_users is what core needs on multisite to
+	 * promote a site's members (see Approval::may_edit()). WooCommerce's shop manager does not have it, so it is not
+	 * given to shop_manager: that is the case the multisite test below checks.
 	 */
-	const STORE_CAPS = array( 'manage_woocommerce', 'promote_users' );
+	const ROLE_CAPS = array(
+		'administrator' => array( 'manage_woocommerce', 'promote_users' ),
+		'shop_manager'  => array( 'manage_woocommerce' ),
+	);
 
 	public function set_up() {
 		parent::set_up();
@@ -38,12 +42,12 @@ class ApprovalTest extends WP_UnitTestCase {
 	}
 
 	private function grant_store_caps( $method ) {
-		foreach ( array( 'administrator', 'shop_manager' ) as $role ) {
+		foreach ( self::ROLE_CAPS as $role => $caps ) {
 			$role_object = get_role( $role );
 			if ( ! $role_object ) {
 				continue;
 			}
-			foreach ( self::STORE_CAPS as $cap ) {
+			foreach ( $caps as $cap ) {
 				$role_object->$method( $cap );
 			}
 		}
@@ -73,6 +77,9 @@ class ApprovalTest extends WP_UnitTestCase {
 	}
 
 	public function test_a_shop_manager_can_approve_a_customer() {
+		if ( is_multisite() ) {
+			$this->markTestSkipped( 'Multisite refuses a shop manager without promote_users: see the multisite test below.' );
+		}
 		if ( ! get_role( 'shop_manager' ) ) {
 			$this->markTestSkipped( 'Needs WooCommerce (bin/dev up with WOOCOMMERCE=on).' );
 		}
@@ -163,6 +170,34 @@ class ApprovalTest extends WP_UnitTestCase {
 		$found  = Approval::approved_among( $ids );
 		$this->assertSame( 1, $wpdb->num_queries - $before );
 		$this->assertSame( $expected, $found );
+	}
+
+	public function test_a_shop_manager_without_promote_users_is_refused_on_multisite() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only: bin/check runs it in the multisite PHPUnit run.' );
+		}
+		if ( ! get_role( 'shop_manager' ) ) {
+			$this->markTestSkipped( 'Needs WooCommerce (bin/dev up with WOOCOMMERCE=on).' );
+		}
+		$this->act_as( 'shop_manager' );
+		$customer = $this->customer();
+
+		$this->assertFalse( Approval::set( $customer, true ), 'Core gives edit_user only to network managers on multisite.' );
+		$this->assertFalse( Approval::is_flagged( $customer ) );
+	}
+
+	public function test_a_site_administrator_approves_a_member_of_their_site_only() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only: bin/check runs it in the multisite PHPUnit run.' );
+		}
+		$this->act_as( 'administrator' );
+		$member   = $this->customer();
+		$outsider = $this->customer();
+		remove_user_from_blog( $outsider, get_current_blog_id() );
+
+		$this->assertTrue( Approval::set( $member, true ) );
+		$this->assertFalse( Approval::set( $outsider, true ), 'A user who is not a member of this site is not approved here.' );
+		$this->assertFalse( Approval::is_flagged( $outsider ) );
 	}
 
 	public function test_a_flag_on_site_a_does_not_approve_on_site_b() {
