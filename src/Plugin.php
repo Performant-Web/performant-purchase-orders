@@ -43,6 +43,9 @@ final class Plugin {
 
 		add_action( 'admin_init', array( Lifecycle::class, 'privacy_policy' ) );
 
+		// The section in Site Health → Info; it adds nothing to pages that don't build that screen (SPEC §10).
+		Diagnostics::register();
+
 		// Gateway.php loads only when WooCommerce builds its gateway list (Must never 8).
 		add_filter( 'woocommerce_payment_gateways', array( self::class, 'register_gateway' ) );
 		add_filter( 'woocommerce_available_payment_gateways', array( Gateway::class, 'filter_available' ) );
