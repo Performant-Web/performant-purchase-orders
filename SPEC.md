@@ -7,7 +7,7 @@
 | Slug | `performant-purchase-orders` (free on WordPress.org, checked 2026-12-25: the plugin page redirects, so nothing is there; recheck before submission). The repository is `performant-purchase-orders` |
 | Status | approved 2026-12-25 |
 | Category | store-operations |
-| Last updated | 2026-12-25 |
+| Last updated | 2026-12-26 |
 | Minimum versions | WordPress 6.8, PHP 8.0, WooCommerce: the current release and the one before it (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-purchase-orders.md` (figures of 2026-12-25), rechecked in §4 and §16 |
 | Prefix | `perfpo_` (options, hooks, meta); gateway id `perfpo_account`; PHP namespace `Performant\PurchaseOrders`; Store API extension namespace `performant-purchase-orders` |
@@ -67,6 +67,7 @@ Public facts, read from each plugin's WordPress.org page and API on 2026-12-25.
 | Edit the PO information on an existing order, and add it to orders created in the admin (GazChap's) | v0.1 | F4 |
 | Ask for an invoice postal address, pre-filled from billing (GazChap's) | later: the billing address already on the order is used | §7 |
 | Add the PO fields to the order in the REST API (GazChap's) | later | §7 |
+| **v0.2** Add the PO number to the order in the REST API (GazChap's) | v0.2: the number on the orders endpoints, read and write, same rules as F2 and F4 | F7, §7 |
 
 ## 5. Search keywords
 
@@ -110,6 +111,14 @@ All of it free: the free tier does the basic job completely. No trialware in the
 | WooCommerce personal-data exporter and eraser for the number, and for the approval | yes |
 | HPOS, block checkout and multisite supported | yes |
 | Duplicate PO numbers | allowed; the same number can cover several orders |
+
+**Added in v0.2** (from the *later* lines above; the v0.1 table is unchanged):
+
+| Capability | In v0.2 |
+| --- | --- |
+| **v0.2** The PO number on the order in WooCommerce's REST API (`perfpo_po_number` on the orders endpoints): read by anyone who may read the order, written by anyone who may edit it, with the rules of F2 and F4 | yes |
+
+**Not in v0.2:** an invoice postal address (it would store a new address, which is new personal data; it waits for a decision, and the billing address on the order stays the one used), a REST route of our own, and a search or filter by PO number in the REST query (the number would travel in a URL; Must never 7).
 
 **Not doing (v1), and why:**
 - Taking or tracking money: charging, balances, credit limits, late fees, reminders. A pay-on-account order leaves the store owed; keeping that in step with the books is the store's accounting tool's job, not a checkout method's.
@@ -162,10 +171,20 @@ v1 is done when every box is checked.
    - [ ] Given a user's profile, when staff tick "Approved to pay on account" and save, then the customer is approved on this site only; when they untick it, then not.
    - [ ] Given the Users list, when staff select users and choose "Approve for pay on account" or "Remove approval", then it applies to the selected users and a count notice is shown; there is a column showing "Approved" for approved users.
    - [ ] Given a fresh install, then no one is approved and the method is disabled until the owner enables it.
+7. **F7: The PO number in the REST API.** **v0.2.** Order tools and invoice services that use WooCommerce's REST API (`wc/v3` orders) read and set the number. No route of our own; the field is added to WooCommerce's order responses.
+   - [ ] Given a request that may read orders (WooCommerce's own permission check), when it gets an order or the orders list, then each order has `perfpo_po_number`: the number, or an empty string; given a request that may not read orders, then nothing is returned and WooCommerce's own 401 or 403 stands.
+   - [ ] Given a request that may edit the order, when it sends `perfpo_po_number` with a valid number on update or create, then the number is saved with the F2 rules, the order note "PO number changed from A to B." is added (for a new number, from nothing), and the action `perfpo_po_number_saved` runs.
+   - [ ] Given a number longer than 50 characters, or with a line break or `<` or `>`, then the request fails with status 400 and the F2 message "The purchase order number is too long or has characters that are not allowed.", and nothing on the order changes (the message does not contain the number).
+   - [ ] Given a request that sends no `perfpo_po_number`, then the stored number is untouched; given it sends an empty string, then the number is cleared with the note, as staff clearing it in F4.
+   - [ ] Given a request that may only read orders, when it sends `perfpo_po_number`, then WooCommerce's own refusal stands and nothing is saved.
+   - [ ] Given the orders list request has a search or filter naming a PO number, then it is not treated as a PO search: the plugin adds no query parameter (the number never travels in a URL).
+   - [ ] Given an order with no number, then `perfpo_po_number` is an empty string, and no error or log line is made.
+   - [ ] Given the filter `perfpo_order_po_number`, then the REST value is the filtered one, as in F5.
 
 ## 9. Design
 
 - **Components** (14, one job each; CORE excluded): `Lifecycle` (activation, requirements check, uninstall, privacy-policy text), `Settings` (reads the gateway's settings with their defaults), `Approval` (the only code that reads or writes who is approved: the per-site user option, the role list, the `perfpo_user_is_approved` filter), `Eligibility` (the one rule "may this request use Pay on account": gateway enabled, logged in, approved), `PoNumber` (clean, validate and format a number; the one place the rules of F2 live), `Gateway` (the `WC_Payment_Gateway` subclass: availability, fields, process payment, the server recheck), `ClassicCheckout` (the field markup and validation on classic checkout and Pay for order), `BlockCheckout` (the payment-method registration, the Store API data and its validation), `OrderMeta` (reads and writes the number on the order, the order note, the public function), `OrderScreen` (the meta box, the Orders list column and the search), `Display` (the thank-you page, the customer's order page and the emails), `UserScreens` (the profile checkbox, the Users list column and the bulk actions), `Privacy` (exporter and eraser). `Diagnostics` (the plugin's section in Site Health → Info: settings and counts, nothing personal; CORE C8).
+- **v0.2 component** (the 14 above are unchanged; this is the 15th): `RestFields` (`src/Rest/RestFields.php`: adds `perfpo_po_number` to the order schema and response, and reads it on create and update. It calls `PoNumber` for the rules and `OrderMeta` to save, so the rules of F2 and F4 stay in one place each. It is registered only on a REST request).
 - **CORE:** C1 (with the HPOS and block-checkout declarations), C2, C3, C6 (an event log is not kept, no personal data in logs), C8, C12, C13. No outside calls (C7 unused), no REST route of our own (C4 unused), no background job (C5 unused).
 - **Templates** (STANDARDS N7: a public API): `templates/checkout/po-field.php`, `templates/order/po-number.php`, loaded with `wc_get_template()` so a theme can override them in `<theme>/performant-purchase-orders/`. Templates receive the cleaned number or the terms text and escape on output.
 - **Availability, in one place.** `Gateway::is_available()` returns `Eligibility::allowed()`; the block checkout registration's `is_active()` returns the same; `woocommerce_available_payment_gateways` removes the method as a second guard. `Gateway::process_payment()` and the block checkout's payment hook call `Eligibility::allowed()` again and refuse before changing the order (Must never 1 and 4). For Pay for order, WooCommerce's own gateway list applies, with the current user.
@@ -210,6 +229,7 @@ No custom table. No transient. No log.
 | `src/Settings.php` | F1, F2, F6 | administrator, shop manager (refused) |
 | `src/Privacy.php` | §13 | administrator |
 | `src/Lifecycle.php` | §14 | administrator, network administrator |
+| **v0.2** `src/Rest/RestFields.php` | F7 | API client that may edit orders, one that may only read orders, one with no rights, shop manager |
 
 ## 10. Performance budget
 
@@ -221,6 +241,7 @@ No custom table. No transient. No log.
 | Orders list | +0 queries for the column on HPOS (meta read in WooCommerce's own order load); search adds one meta match | a test on the Orders list with 50 orders |
 | Users list | +1 query for the approval column of the page's users (one batch, not one per row) | a test on the Users list with 50 users |
 | Background work | none | |
+| **v0.2** A REST orders request (F7) | +0 queries for reading (the meta comes with WooCommerce's own order load); +2 queries for a write that changes the number (the write and the note); no code of ours on a REST request that is not for orders | a test on the orders endpoints with 50 orders |
 
 Time budgets are recorded in the nightly run and the release check, not a PR gate.
 
@@ -252,6 +273,9 @@ Time budgets are recorded in the nightly run and the release check, not a PR gat
 | Must never 8 | budget test | the page-load budget of §10 |
 | §13 | PHPUnit `PrivacyTest` | the exporter returns the number and approval; the eraser removes them |
 | §14 | PHPUnit `LifecycleTest` | activation, upgrade, uninstall with and without orders |
+| **v0.2** F7, Must never 4 and 7 | PHPUnit `RestFieldsTest` | the field is in the schema, a single order and the list; valid write, empty write (cleared with note), no field sent (untouched), 51 characters, line break, tags give the 400 and the F2 message without the number; read-only and no-rights users cannot write; the filtered value is returned; there is no query parameter of ours |
+| **v0.2** F7, Must never 8, §10 | budget test | a REST orders list of 50 orders adds no query; a request to another REST namespace loads none of our REST code |
+| **v0.2** F7 | Playwright `rest-orders.spec` | with an API key that may edit orders, a created order returns the number sent, an update changes it with its note visible on the order screen, and a bad number is refused |
 
 Edge cases to test: a cart with a subscription or a product that WooCommerce says needs payment; an order total of 0; a coupon that makes the total 0; a customer who changes the payment method three times before ordering; a number with a leading or trailing space or emoji; the same number on two orders; a customer deleted after ordering; a refund of an on-hold order; a theme that hides the field (the server still requires the number when required); a second gateway chosen after a failed number; an admin-created order for an approved customer; a conflicting plugin that adds its own pay-by-invoice method; multisite with the plugin network-activated; HPOS on and off.
 
@@ -275,6 +299,8 @@ Edge cases to test: a cart with a subscription or a product that WooCommerce say
 2. **How an issued invoice treats erasure.** Which copy of the PO number an invoice plugin keeps after WooCommerce erases an order. Resolved by the developer reading Performant PDF Invoices' spec once it exists; until then §13 states only our side.
 3. **Search on both order storages.** Confirm the search filter names for HPOS and classic orders in the two supported WooCommerce versions. Resolved by the developer.
 4. **Performant PDF Invoices' reading of the number.** The key, the function and the filter are fixed in §8 F5; whether that plugin reads them is that plugin's spec. Resolved by whoever specs it.
+5. **v0.2: The REST hooks.** Which filters and schema hook add a field to the orders endpoints and read it on create and update, for both order storages in the two supported WooCommerce versions. Resolved by the developer in the first F7 PR, as for question 3.
+6. **v0.2: A required number on staff edits through the API.** F4 applies the F2 rules; with the field set to required, an API update that clears the number on an order placed with another method would be refused the same way as the screen. Whether staff may clear it in either place is a question for the first users; F7 follows F4 until then.
 
 ## 16. Sources
 
