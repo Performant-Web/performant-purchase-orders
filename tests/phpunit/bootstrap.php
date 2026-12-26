@@ -28,6 +28,9 @@ $perfpo_woocommerce = dirname( __DIR__, 3 ) . '/woocommerce/woocommerce.php';
 if ( 'posts' === getenv( 'PERFPO_ORDER_STORAGE' ) ) {
 	tests_add_filter( 'pre_option_woocommerce_custom_orders_table_enabled', static fn() => 'no' );
 	tests_add_filter( 'pre_option_woocommerce_custom_orders_table_data_sync_enabled', static fn() => 'no' );
+} else {
+	// Enforced, so the default pass does not depend on the test database's stored value.
+	tests_add_filter( 'pre_option_woocommerce_custom_orders_table_enabled', static fn() => 'yes' );
 }
 
 tests_add_filter(
@@ -46,6 +49,10 @@ tests_add_filter(
 	static function () {
 		if ( class_exists( 'WC_Install' ) ) {
 			WC_Install::install();
+			// The HPOS tables, in case the test database predates them (a no-op when they exist).
+			if ( class_exists( \Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer::class ) ) {
+				wc_get_container()->get( \Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer::class )->create_database_tables();
+			}
 			// Headers are already sent in a test run: no session cookie at logout.
 			add_filter( 'woocommerce_set_cookie_enabled', '__return_false' );
 		}
