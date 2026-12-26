@@ -5,17 +5,26 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 // core screens (and WooCommerce's settings, when it is active) carry nothing of ours: no element
 // with our prefix (our notices carry data-perfpo-notice), no notice that mentions the plugin, and
 // no admin-bar node of ours. Our notices belong on our own screen only.
+//
+// One deliberate exception (SPEC §9 Admin UI, F6; added in #41): the "Approved" column on the Users
+// list, with its Screen Options toggle. It is a table column, not a notice, so it is allowed there.
 const PLUGIN = 'performant-purchase-orders/performant-purchase-orders';
 const SCREENS = [ 'index.php', 'edit.php', 'edit.php?post_type=page', 'plugins.php', 'options-general.php', 'upload.php', 'users.php' ];
 const WOOCOMMERCE_SCREEN = 'admin.php?page=wc-settings';
+const ALLOWED_ON_SCREEN: Record< string, string > = {
+	'users.php': '#perfpo_approved-hide, th.column-perfpo_approved, td.column-perfpo_approved',
+};
 const MENTIONS = /purchase order|pay on account|performant/i;
 
 /** What of ours is on the current screen, one line each. */
-async function oursOnScreen( page: Page ): Promise< string[] > {
-	return page.evaluate( ( mentions ) => {
+async function oursOnScreen( page: Page, allowed: string ): Promise< string[] > {
+	return page.evaluate( ( { mentions, allowed: allowedSelector } ) => {
 		const found: string[] = [];
 		const describe = ( el: Element ) => `<${ el.tagName.toLowerCase() } id="${ el.id }" class="${ el.getAttribute( 'class' ) ?? '' }">`;
 		for ( const el of Array.from( document.querySelectorAll( '[data-perfpo-notice], [id*="perfpo"], [class*="perfpo"]' ) ) ) {
+			if ( allowedSelector && el.matches( allowedSelector ) ) {
+				continue;
+			}
 			found.push( `element of ours: ${ describe( el ) }` );
 		}
 		// WordPress's own update notice in our Plugins row isn't ours.
@@ -31,7 +40,7 @@ async function oursOnScreen( page: Page ): Promise< string[] > {
 			}
 		}
 		return found;
-	}, MENTIONS.source );
+	}, { mentions: MENTIONS.source, allowed } );
 }
 
 test.describe( 'Org pain suite: no nags', () => {
@@ -48,7 +57,7 @@ test.describe( 'Org pain suite: no nags', () => {
 		const found: Record< string, string[] > = {};
 		for ( const screen of screens ) {
 			await page.goto( `/wp-admin/${ screen }`, { waitUntil: 'load' } );
-			const ours = await oursOnScreen( page );
+			const ours = await oursOnScreen( page, ALLOWED_ON_SCREEN[ screen ] ?? '' );
 			if ( ours.length ) {
 				found[ screen ] = ours;
 			}
