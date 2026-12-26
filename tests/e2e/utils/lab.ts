@@ -49,11 +49,22 @@ export function labOff(): void {
 	clearMails();
 }
 
+// Product ids are cached per worker; seeding and removing the store recreate the products, so the cache goes too.
+const productIds: Partial< Record< string, string > > = {};
+
+function forgetProductIds(): void {
+	for ( const sku of Object.keys( productIds ) ) {
+		delete productIds[ sku ];
+	}
+}
+
 export function seedStore(): void {
+	forgetProductIds();
 	wp( `eval-file ${ FIXTURES }/store/store.php seed` );
 }
 
 export function removeStore(): void {
+	forgetProductIds();
 	wp( `eval-file ${ FIXTURES }/store/store.php remove` );
 }
 
@@ -85,8 +96,6 @@ export async function logInAs( browser: Browser, login: LabLogin ): Promise< Pag
 	await submitLoginForm( page, safe( login ), LAB_PASSWORD );
 	return page;
 }
-
-const productIds: Partial< Record< string, string > > = {};
 
 function productId( sku: LabSku ): string {
 	productIds[ sku ] ??= safe( wp( `post list --post_type=product --meta_key=_sku --meta_value=${ safe( sku ) } --field=ID` ) );
