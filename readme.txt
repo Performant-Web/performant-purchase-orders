@@ -23,6 +23,8 @@ Use the function `perfpo_get_po_number( $order )`. It takes a WC_Order or an ord
 
 The number is also stored in the order meta key `_perfpo_po_number`: one string, up to 50 characters, empty when the buyer gave none.
 
+The number is also in WooCommerce's REST API as the field `perfpo_po_number` on the `wc/v3` orders endpoints. Anyone who may read the order can read it there, and anyone who may edit the order can set it. An empty string clears the number and adds an order note; leaving the field out changes nothing. A number that is too long or has refused characters is refused with a 400 error: "The purchase order number is too long or has characters that are not allowed." The API has no search by PO number: the number never goes in a URL.
+
 Filters:
 
 * `perfpo_user_is_approved( bool $approved, int $user_id )`: decides whether a customer may use Pay on account. The default is the stored answer.
@@ -34,12 +36,19 @@ Actions:
 * `perfpo_order_placed( WC_Order $order, string $number )`: fires after an order is placed with Pay on account.
 * `perfpo_po_number_saved( WC_Order $order, string $old, string $new )`: fires after shop staff change the number on an order.
 
+= Can I set the purchase order number through the REST API? =
+
+Yes. Send the field `perfpo_po_number` with the number in a request to a WooCommerce `wc/v3` orders endpoint, such as an update of an order. Leave the field out to keep the number as it is, or send an empty string to clear it. Each change adds an order note. A number that is too long or has refused characters is refused before anything is saved, with a 400 error: "The purchase order number is too long or has characters that are not allowed."
+
+The `perfpo_order_po_number` filter changes the value the API returns, as it does for `perfpo_get_po_number()`. The `perfpo_po_number_saved` action also fires after a change made through the API.
+
 Templates: the checkout field is `checkout/po-field.php` and the number on the order pages and emails is `order/po-number.php`. To change either, copy it to `performant-purchase-orders/checkout/po-field.php` or `performant-purchase-orders/order/po-number.php` in your theme and edit the copy.
 
 == Changelog ==
 
 = 0.1.0 =
 * In development.
+* New: the purchase order number in WooCommerce's REST API (`perfpo_po_number`).
 * Copy diagnostics: a Performant Purchase Orders section in Tools → Site Health → Info, copied with the site info. It lists the plugin's settings and two counts. It never includes PO numbers, names, emails or the terms text.
 * Activation records the data version and the method's settings, switched off: the method stays off and no one is approved until you choose.
 * Needs WooCommerce 11.2 or newer; otherwise a notice on the Plugins screen and nothing else runs.
