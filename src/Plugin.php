@@ -65,6 +65,9 @@ final class Plugin {
 		// The number in WooCommerce's order export and anonymisation; the approval's exporter and eraser (SPEC 13).
 		Privacy::register();
 
+		// The PO number in WooCommerce's REST order responses (F7); RestFields loads when the hook fires.
+		add_action( 'rest_api_init', array( Rest\RestFields::class, 'register' ) );
+
 		// The PO number box on the order edit screen (F4).
 		if ( is_admin() ) {
 			Admin\OrderScreen::register();
