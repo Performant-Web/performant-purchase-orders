@@ -23,6 +23,13 @@ require_once $perfpo_tests_dir . '/includes/functions.php';
 // WooCommerce, when the site has it (bin/dev up with WOOCOMMERCE=on); its tests skip without it.
 $perfpo_woocommerce = dirname( __DIR__, 3 ) . '/woocommerce/woocommerce.php';
 
+// PERFPO_ORDER_STORAGE=posts runs the suite on WooCommerce's classic posts storage; anything else is HPOS.
+// A filter, not a stored option, so nothing leaks between runs.
+if ( 'posts' === getenv( 'PERFPO_ORDER_STORAGE' ) ) {
+	tests_add_filter( 'pre_option_woocommerce_custom_orders_table_enabled', static fn() => 'no' );
+	tests_add_filter( 'pre_option_woocommerce_custom_orders_table_data_sync_enabled', static fn() => 'no' );
+}
+
 tests_add_filter(
 	'muplugins_loaded',
 	static function () use ( $perfpo_woocommerce ) {
