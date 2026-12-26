@@ -16,13 +16,8 @@ use WP_UnitTestCase;
 class OrderStorageTest extends WP_UnitTestCase {
 
 	public function test_storage_follows_the_environment_switch() {
-		$enabled = OrderUtil::custom_orders_table_usage_is_enabled();
-		if ( 'posts' === getenv( 'PERFPO_ORDER_STORAGE' ) ) {
-			$this->assertFalse( $enabled );
-			return;
-		}
-		// Unchanged default: whatever the test database's WooCommerce setting is (see the PR).
-		$this->assertSame( 'yes' === get_option( 'woocommerce_custom_orders_table_enabled' ), $enabled );
+		$expect_hpos = 'posts' !== getenv( 'PERFPO_ORDER_STORAGE' );
+		$this->assertSame( $expect_hpos, OrderUtil::custom_orders_table_usage_is_enabled() );
 	}
 
 	public function test_po_number_reads_back_on_the_active_storage() {
