@@ -20,6 +20,13 @@ class OrderStorageTest extends WP_UnitTestCase {
 		$this->assertSame( $expect_hpos, OrderUtil::custom_orders_table_usage_is_enabled() );
 	}
 
+	public function test_the_switch_wins_over_the_stored_option() {
+		$expect_hpos = 'posts' !== getenv( 'PERFPO_ORDER_STORAGE' );
+		// The opposite of what this pass expects, so only the bootstrap's pre_option filters can make it pass.
+		update_option( 'woocommerce_custom_orders_table_enabled', $expect_hpos ? 'no' : 'yes' );
+		$this->assertSame( $expect_hpos, OrderUtil::custom_orders_table_usage_is_enabled() );
+	}
+
 	public function test_po_number_reads_back_on_the_active_storage() {
 		$order = wc_create_order();
 		$order->update_meta_data( '_perfpo_po_number', 'PO-77' );
