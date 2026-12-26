@@ -48,6 +48,10 @@ class NetworkActivationTest extends WP_UnitTestCase {
 			$this->assertSame( array( 'enabled' => 'no' ), get_option( Settings::OPTION ) );
 			$this->assertSame( Lifecycle::DB_VERSION, get_option( Lifecycle::VERSION_OPTION ) );
 			$this->assertFalse( Settings::enabled() );
+
+			// Gateways are built on every front-end page; the settings must load with the alloptions, not by a query.
+			wp_cache_delete( 'alloptions', 'options' );
+			$this->assertArrayHasKey( Settings::OPTION, wp_load_alloptions() );
 		} finally {
 			restore_current_blog();
 		}
