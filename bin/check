@@ -484,6 +484,7 @@ main() {
 		check_eslint assets/js/
 		check_phpunit "PHPUnit" phpunit.log ""
 		check_phpunit "PHPUnit multisite" phpunit-multisite.log "WP_MULTISITE=1"
+		check_phpunit "PHPUnit posts storage" phpunit-posts.log "PERFPO_ORDER_STORAGE=posts" "OrderMetaTest|OrderScreenTest|DisplayTest|PrivacyTest|GatewayProcessPaymentTest|OrderStatusTest|PublicApiTest|LifecycleTest|OrderStorageTest"
 		check_budget
 		check_plugin_check
 		if [ "$MODE" = gate ]; then check_e2e_changed; else check_e2e; fi
