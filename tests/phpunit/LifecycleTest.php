@@ -119,6 +119,100 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertSame( 'PO-1234', wc_get_order( $order->get_id() )->get_meta( '_perfpo_po_number' ) );
 	}
 
+	public function test_uninstall_removes_po_numbers_in_batches_of_200_when_ticked() {
+		$this->require_woocommerce();
+		$this->seed_site( 'yes' );
+		$orders = array();
+		for ( $i = 0; $i < 450; $i++ ) {
+			$order = wc_create_order();
+			$order->update_meta_data( '_perfpo_po_number', 'PO-' . $i );
+			$order->save();
+			$orders[] = $order->get_id();
+		}
+		$tables = $this->po_number_tables();
+		$before = array_map( array( $this, 'po_number_rows' ), $tables );
+		$this->assertContains( 450, $before, 'The suite\'s order storage holds one number per order.' );
+		$batches = array_fill_keys( $tables, 0 );
+		add_filter(
+			'query',
+			function ( $sql ) use ( &$batches ) {
+				foreach ( array_keys( $batches ) as $table ) {
+					if ( 0 === strpos( $sql, "DELETE FROM `{$table}` WHERE meta_key" ) ) {
+						++$batches[ $table ];
+					}
+				}
+				return $sql;
+			}
+		);
+
+		Lifecycle::uninstall();
+
+		$this->assert_site_is_clean();
+		foreach ( $tables as $index => $table ) {
+			$this->assertSame( 0, $this->po_number_rows( $table ), $table );
+			// A table holding 450 numbers takes 200 + 200 + 50: three batches; an empty one takes one.
+			$this->assertSame( intdiv( $before[ $index ], 200 ) + 1, $batches[ $table ], $table );
+		}
+		foreach ( $orders as $id ) {
+			$order = wc_get_order( $id );
+			$this->assertNotFalse( $order );
+			$this->assertSame( '', $order->get_meta( '_perfpo_po_number' ) );
+		}
+	}
+
+	/**
+	 * Not ticked, or never saved: the number stays on the order (SPEC §14).
+	 *
+	 * @dataProvider kept_settings
+	 *
+	 * @param string|null $remove The stored remove_numbers value, or null for none.
+	 */
+	public function test_uninstall_keeps_po_numbers_unless_ticked( $remove ) {
+		$this->require_woocommerce();
+		$this->seed_site( $remove );
+		$order = wc_create_order();
+		$order->update_meta_data( '_perfpo_po_number', 'PO-1234' );
+		$order->save();
+
+		Lifecycle::uninstall();
+
+		$this->assert_site_is_clean();
+		$this->assertSame( 'PO-1234', wc_get_order( $order->get_id() )->get_meta( '_perfpo_po_number' ) );
+	}
+
+	public function kept_settings() {
+		return array(
+			'no'      => array( 'no' ),
+			'missing' => array( null ),
+		);
+	}
+
+	/**
+	 * Each site decides for its own orders (SPEC §11 "per site"; provisional, issue #32).
+	 */
+	public function test_uninstall_on_multisite_removes_numbers_only_where_ticked() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only: bin/check runs it in the multisite PHPUnit run.' );
+		}
+		$this->seed_site( 'yes' );
+		$ticked = self::factory()->post->create();
+		add_post_meta( $ticked, '_perfpo_po_number', 'PO-A' );
+		$other = self::factory()->blog->create();
+		switch_to_blog( $other );
+		$this->seed_site( 'no' );
+		$kept = self::factory()->post->create();
+		add_post_meta( $kept, '_perfpo_po_number', 'PO-B' );
+		restore_current_blog();
+
+		Lifecycle::uninstall();
+
+		$this->assertSame( 0, $this->po_number_rows( $GLOBALS['wpdb']->postmeta ) );
+		switch_to_blog( $other );
+		$this->assertSame( 1, $this->po_number_rows( $GLOBALS['wpdb']->postmeta ) );
+		$this->assertSame( 'PO-B', get_post_meta( $kept, '_perfpo_po_number', true ) );
+		restore_current_blog();
+	}
+
 	public function test_uninstall_without_orders_succeeds() {
 		$this->seed_site();
 
@@ -147,9 +241,15 @@ class LifecycleTest extends WP_UnitTestCase {
 
 	/**
 	 * Settings, the version option and two approved users on the current site.
+	 *
+	 * @param string|null $remove The remove_numbers setting to store, or null to leave it out.
 	 */
-	private function seed_site() {
-		update_option( self::SETTINGS, array( 'enabled' => 'yes' ) );
+	private function seed_site( $remove = null ) {
+		$settings = array( 'enabled' => 'yes' );
+		if ( null !== $remove ) {
+			$settings['remove_numbers'] = $remove;
+		}
+		update_option( self::SETTINGS, $settings );
 		update_option( Lifecycle::VERSION_OPTION, '1', true );
 		foreach ( self::factory()->user->create_many( 2 ) as $user ) {
 			update_user_option( $user, 'perfpo_approved', '1' );
@@ -166,6 +266,24 @@ class LifecycleTest extends WP_UnitTestCase {
 	private function approval_count() {
 		global $wpdb;
 		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->usermeta} WHERE meta_key = %s", $wpdb->get_blog_prefix() . 'perfpo_approved' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
+
+	/**
+	 * The current site's meta tables that can hold a PO number: postmeta, and wc_orders_meta when it exists.
+	 */
+	private function po_number_tables() {
+		global $wpdb;
+		$tables = array( $wpdb->postmeta );
+		$hpos   = $wpdb->prefix . 'wc_orders_meta';
+		if ( $hpos === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $hpos ) ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$tables[] = $hpos;
+		}
+		return $tables;
+	}
+
+	private function po_number_rows( $table ) {
+		global $wpdb;
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE meta_key = %s", '_perfpo_po_number' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	private function our_options() {
