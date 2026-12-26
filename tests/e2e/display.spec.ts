@@ -18,6 +18,7 @@ import {
 const SETTINGS = '{"enabled":"yes","terms":"Net 30.\\nPay to account 123.","po_field":"required"}';
 const METHOD = 'perfpo_account';
 const NUMBER = 'PO-7781';
+const BLOCK_NUMBER = 'PO-7782';
 
 function count( haystack: string, needle: string ): number {
 	return haystack.split( needle ).length - 1;
@@ -33,6 +34,7 @@ test.describe( 'Display', () => {
 	} );
 
 	test.afterAll( () => {
+		checkoutMode( 'classic' );
 		testsCli( `wp option delete woocommerce_${ METHOD }_settings` );
 		removeStore();
 		labOff();
@@ -81,7 +83,29 @@ test.describe( 'Display', () => {
 		// Another customer opening that order's view-order URL does not see the number.
 		const other = await logInAs( browser, 'lab-customer' );
 		await other.goto( viewUrl );
+		// WooCommerce's refusal first, so the absence below can't pass on some other page.
+		await expect( other.getByText( 'Invalid order.' ) ).toBeVisible();
 		expect( await other.content() ).not.toContain( NUMBER );
 		await other.context().close();
+	} );
+
+	// The active theme is a block theme, so its order-received page is the block Order Confirmation
+	// template, whose Totals block fires woocommerce_order_details_after_order_table (WooCommerce
+	// src/Blocks/BlockTypes/OrderConfirmation/Totals.php:55).
+	test( 'the number once on the block theme order-received page', async ( { browser } ) => {
+		expect( testsCli( 'wp eval "echo wp_is_block_theme() ? 1 : 0;"' ).trim() ).toBe( '1' );
+		checkoutMode( 'block' );
+		const page = await logInAs( browser, 'lab-approved' );
+		await addToCart( page, 'lab-widget' );
+		const id = testsCli( 'wp option get woocommerce_checkout_page_id' ).trim();
+		await page.goto( `/?page_id=${ Number( id ) }` );
+		await expect( page.locator( '.wc-block-checkout__payment-method' ) ).toBeVisible();
+		await expect( page.locator( '.wc-block-components-checkout-place-order-button' ) ).toBeEnabled();
+		await page.locator( `label[for="radio-control-wc-payment-method-options-${ METHOD }"]` ).click();
+		await page.locator( '#perfpo-po-number' ).fill( BLOCK_NUMBER );
+		await page.locator( '.wc-block-components-checkout-place-order-button' ).click();
+		await expect( page ).toHaveURL( /order-received/, { timeout: 20_000 } );
+		await expect( page.getByText( `Purchase order number: ${ BLOCK_NUMBER }` ) ).toHaveCount( 1 );
+		await page.context().close();
 	} );
 } );
