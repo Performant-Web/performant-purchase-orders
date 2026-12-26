@@ -94,8 +94,9 @@ final class Approval {
 	}
 
 	/**
-	 * Whether the current user may edit this user. Multisite keeps edit_user network-wide, so a site's own managers
-	 * are checked with promote_user, which core scopes to the site's members.
+	 * Whether the current user may edit this user. Multisite keeps edit_user network-wide, so only network managers get
+	 * it there; a site's administrator is checked with promote_user instead. Core does not limit promote_user to this
+	 * site's members, so the membership check is here: approval is per site (F1).
 	 *
 	 * @param int $user_id The user.
 	 * @return bool
@@ -104,7 +105,7 @@ final class Approval {
 		if ( current_user_can( 'edit_user', $user_id ) ) {
 			return true;
 		}
-		return is_multisite() && current_user_can( 'promote_user', $user_id );
+		return is_multisite() && is_user_member_of_blog( $user_id ) && current_user_can( 'promote_user', $user_id );
 	}
 
 	/**
