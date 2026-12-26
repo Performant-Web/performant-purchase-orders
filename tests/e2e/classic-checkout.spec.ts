@@ -34,15 +34,23 @@ async function openCheckout( page: Page ): Promise< void > {
 	await expect( page.locator( '.blockUI' ) ).toHaveCount( 0 );
 }
 
+/** Clicks a payment method, then waits for the checkout refresh it may start, so a late reply can't undo the choice. */
+async function clickMethod( page: Page, method: string ): Promise< void > {
+	const refreshed = page.waitForResponse( /wc-ajax=update_order_review/, { timeout: 3000 } ).catch( () => null );
+	await page.locator( `label[for="payment_method_${ method }"]` ).click();
+	await refreshed;
+	await expect( page.locator( '.blockUI' ) ).toHaveCount( 0 );
+}
+
 async function choosePayOnAccount( page: Page ): Promise< void > {
-	await page.locator( 'label[for="payment_method_perfpo_account"]' ).click();
+	await clickMethod( page, 'perfpo_account' );
 	await expect( page.locator( '#payment_method_perfpo_account' ) ).toBeChecked();
 	await expect( page.locator( '#perfpo_po_number' ) ).toBeVisible();
 }
 
 async function chooseCheque( page: Page ): Promise< void > {
 	await expect( page.locator( '.blockUI' ) ).toHaveCount( 0 );
-	await page.locator( 'label[for="payment_method_cheque"]' ).click();
+	await clickMethod( page, 'cheque' );
 	await expect( page.locator( '#payment_method_cheque' ) ).toBeChecked();
 }
 
