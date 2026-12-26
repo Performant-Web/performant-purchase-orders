@@ -7,8 +7,10 @@
 
 namespace Performant\PurchaseOrders\Rest;
 
+use Performant\PurchaseOrders\OrderMeta;
 use Performant\PurchaseOrders\PoNumber;
 use WC_Order;
+use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -44,6 +46,69 @@ final class RestFields {
 			)
 		);
 		add_filter( 'woocommerce_rest_prepare_shop_order_object', array( self::class, 'add_to_response' ), 10, 3 );
+		add_filter( 'rest_endpoints', array( self::class, 'defer_validation' ) );
+		add_filter( 'woocommerce_rest_pre_insert_shop_order_object', array( self::class, 'validate_request' ), 10, 2 );
+		add_action( 'woocommerce_rest_insert_shop_order_object', array( self::class, 'save_from_request' ), 10, 2 );
+	}
+
+	/**
+	 * Let our own check word the refusal: the schema's maxLength would otherwise fail first, with WordPress's
+	 * generic "Invalid parameter(s)" message. validate_request() still refuses every bad number.
+	 *
+	 * @param mixed $endpoints The REST routes.
+	 * @return mixed
+	 */
+	public static function defer_validation( $endpoints ) {
+		if ( ! is_array( $endpoints ) ) {
+			return $endpoints;
+		}
+		foreach ( $endpoints as $route => $handlers ) {
+			if ( 0 !== strpos( (string) $route, '/wc/v3/orders' ) || ! is_array( $handlers ) ) {
+				continue;
+			}
+			foreach ( $handlers as $i => $handler ) {
+				if ( is_array( $handler ) && isset( $handler['args'][ self::FIELD ] ) ) {
+					$endpoints[ $route ][ $i ]['args'][ self::FIELD ]['validate_callback'] = '__return_true';
+				}
+			}
+		}
+		return $endpoints;
+	}
+
+	/**
+	 * Before WooCommerce saves: refuse a bad number, so nothing is saved and no order is created.
+	 *
+	 * WooCommerce's own permission check has already run. A missing field changes nothing; "" clears the number
+	 * (not required, as on the order screen, SPEC §15 question 6).
+	 *
+	 * @param mixed $order   The order being prepared.
+	 * @param mixed $request The request.
+	 * @return mixed The order, or a WP_Error with status 400.
+	 */
+	public static function validate_request( $order, $request = null ) {
+		if ( ! $request instanceof WP_REST_Request || ! isset( $request[ self::FIELD ] ) ) {
+			return $order;
+		}
+		if ( is_wp_error( PoNumber::validate( $request[ self::FIELD ], false ) ) ) {
+			return new WP_Error( 'perfpo_po_invalid', PoNumber::invalid_message(), array( 'status' => 400 ) );
+		}
+		return $order;
+	}
+
+	/**
+	 * After WooCommerce saved the order: set the number through OrderMeta::change() (note and action included).
+	 *
+	 * @param mixed $order   The saved order.
+	 * @param mixed $request The request.
+	 */
+	public static function save_from_request( $order, $request = null ): void {
+		if ( ! $order instanceof WC_Order || ! $request instanceof WP_REST_Request || ! isset( $request[ self::FIELD ] ) ) {
+			return;
+		}
+		$number = PoNumber::validate( $request[ self::FIELD ], false );
+		if ( is_string( $number ) ) {
+			OrderMeta::change( $order, $number );
+		}
 	}
 
 	/**

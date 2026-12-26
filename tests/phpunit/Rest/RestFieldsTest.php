@@ -109,4 +109,96 @@ class RestFieldsTest extends WP_UnitTestCase {
 			$this->assertStringStartsNotWith( 'perfpo_', $key );
 		}
 	}
+
+	private function write( string $method, string $route, array $params ) {
+		$request = new WP_REST_Request( $method, $route );
+		$request->set_header( 'content-type', 'application/json' );
+		$request->set_body( wp_json_encode( $params ) );
+		return rest_do_request( $request );
+	}
+
+	private function notes( int $id ): array {
+		return wp_list_pluck( wc_get_order_notes( array( 'order_id' => $id ) ), 'content' );
+	}
+
+	public function test_update_saves_the_number_with_note_and_action() {
+		$order = $this->order( 'A' );
+		$calls = array();
+		add_action(
+			'perfpo_po_number_saved',
+			static function ( $o, $old, $new_number ) use ( &$calls ) {
+				$calls[] = array( $old, $new_number );
+			},
+			10,
+			3
+		);
+		$response = $this->write( 'PUT', '/wc/v3/orders/' . $order->get_id(), array( 'perfpo_po_number' => 'B' ) );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'B', $response->get_data()['perfpo_po_number'] );
+		$this->assertSame( 'B', OrderMeta::get( wc_get_order( $order->get_id() ) ) );
+		$this->assertContains( 'PO number changed from A to B.', $this->notes( $order->get_id() ) );
+		$this->assertSame( array( array( 'A', 'B' ) ), $calls );
+	}
+
+	public function test_create_saves_the_number_with_note() {
+		$response = $this->write( 'POST', '/wc/v3/orders', array( 'perfpo_po_number' => 'N-1' ) );
+		$this->assertSame( 201, $response->get_status() );
+		$id = $response->get_data()['id'];
+		$this->assertSame( 'N-1', OrderMeta::get( wc_get_order( $id ) ) );
+		$this->assertContains( 'PO number changed from none to N-1.', $this->notes( $id ) );
+	}
+
+	public function test_absent_field_changes_nothing() {
+		$order = $this->order( 'A' );
+		$this->write( 'PUT', '/wc/v3/orders/' . $order->get_id(), array( 'customer_note' => 'x' ) );
+		$this->assertSame( 'A', OrderMeta::get( wc_get_order( $order->get_id() ) ) );
+		$this->assertSame( array(), $this->notes( $order->get_id() ) );
+	}
+
+	public function test_same_value_adds_no_note() {
+		$order = $this->order( 'A' );
+		$this->write( 'PUT', '/wc/v3/orders/' . $order->get_id(), array( 'perfpo_po_number' => 'A' ) );
+		$this->assertSame( array(), $this->notes( $order->get_id() ) );
+	}
+
+	public function test_empty_string_clears_even_when_required() {
+		update_option( 'woocommerce_perfpo_account_settings', array( 'po_field' => 'required' ) );
+		$order    = $this->order( 'A' );
+		$response = $this->write( 'PUT', '/wc/v3/orders/' . $order->get_id(), array( 'perfpo_po_number' => '' ) );
+		delete_option( 'woocommerce_perfpo_account_settings' );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( '', OrderMeta::get( wc_get_order( $order->get_id() ) ) );
+		$this->assertContains( 'PO number changed from A to none.', $this->notes( $order->get_id() ) );
+	}
+
+	public function test_invalid_numbers_are_refused_and_nothing_changes() {
+		$order = $this->order( 'A' );
+		foreach ( array( str_repeat( 'x', 51 ), "a\nb", '<b>' ) as $bad ) {
+			$response = $this->write( 'PUT', '/wc/v3/orders/' . $order->get_id(), array( 'perfpo_po_number' => $bad ) );
+			$this->assertSame( 400, $response->get_status() );
+			$this->assertSame( \Performant\PurchaseOrders\PoNumber::invalid_message(), $response->get_data()['message'] );
+			$this->assertStringNotContainsString( trim( $bad ), wp_json_encode( $response->get_data() ) );
+			$this->assertSame( 'A', OrderMeta::get( wc_get_order( $order->get_id() ) ) );
+			$this->assertSame( array(), $this->notes( $order->get_id() ) );
+
+			$created = $this->write( 'POST', '/wc/v3/orders', array( 'perfpo_po_number' => $bad ) );
+			$this->assertSame( 400, $created->get_status() );
+		}
+		$args = array(
+			'limit'  => -1,
+			'return' => 'ids',
+		);
+		$this->assertCount( 1, wc_get_orders( $args ) );
+	}
+
+	public function test_users_without_edit_rights_get_woocommerces_refusal() {
+		$order = $this->order( 'A' );
+		foreach ( array( 'customer', 'subscriber' ) as $role ) {
+			wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+			$response = $this->write( 'PUT', '/wc/v3/orders/' . $order->get_id(), array( 'perfpo_po_number' => 'Z' ) );
+			$this->assertContains( $response->get_status(), array( 401, 403 ) );
+			$this->assertContains( $this->write( 'POST', '/wc/v3/orders', array( 'perfpo_po_number' => 'Z' ) )->get_status(), array( 401, 403 ) );
+		}
+		$this->assertSame( 'A', OrderMeta::get( wc_get_order( $order->get_id() ) ) );
+	}
 }
