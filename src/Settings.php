@@ -121,39 +121,39 @@ final class Settings {
 	 */
 	public static function form_fields() {
 		return array(
-			'enabled'        => self::field( 'Enable/Disable', 'checkbox', 'no', array( 'label' => 'Enable Pay on account' ) ),
-			'title'          => self::field( 'Title', 'text', self::TITLE_DEF, array( 'description' => 'The name customers see at checkout.' ) ),
+			'enabled'        => self::field( __( 'Enable/Disable', 'performant-purchase-orders' ), 'checkbox', 'no', array( 'label' => __( 'Enable Pay on account', 'performant-purchase-orders' ) ) ),
+			'title'          => self::field( __( 'Title', 'performant-purchase-orders' ), 'text', self::TITLE_DEF, array( 'description' => __( 'The name customers see at checkout.', 'performant-purchase-orders' ) ) ),
 			'terms'          => self::field(
-				'Terms',
+				__( 'Terms', 'performant-purchase-orders' ),
 				'textarea',
 				'',
 				array(
-					'description'       => 'Shown under the method at checkout, on the thank-you page and in the on-hold email. Plain text, up to 500 characters.',
+					'description'       => __( 'Shown under the method at checkout, on the thank-you page and in the on-hold email. Plain text, up to 500 characters.', 'performant-purchase-orders' ),
 					'custom_attributes' => array( 'maxlength' => self::TERMS_MAX ),
 				)
 			),
 			'po_field'       => self::field(
-				'Purchase order number',
+				__( 'Purchase order number', 'performant-purchase-orders' ),
 				'select',
 				'required',
 				array(
 					'options' => array(
-						'required' => 'Required',
-						'optional' => 'Optional',
+						'required' => __( 'Required', 'performant-purchase-orders' ),
+						'optional' => __( 'Optional', 'performant-purchase-orders' ),
 					),
 				)
 			),
 			'roles'          => self::field(
-				'Always approved roles',
+				__( 'Always approved roles', 'performant-purchase-orders' ),
 				'multiselect',
 				array(),
 				array(
 					'class'       => 'wc-enhanced-select',
-					'description' => 'Every user with one of these roles can pay on account. Leave empty to approve customers one by one.',
+					'description' => __( 'Every user with one of these roles can pay on account. Leave empty to approve customers one by one.', 'performant-purchase-orders' ),
 					'options'     => wp_roles()->get_names(),
 				)
 			),
-			'remove_numbers' => self::field( 'Uninstall', 'checkbox', 'no', array( 'label' => 'Also remove purchase order numbers from orders when the plugin is deleted' ) ),
+			'remove_numbers' => self::field( __( 'Uninstall', 'performant-purchase-orders' ), 'checkbox', 'no', array( 'label' => __( 'Also remove purchase order numbers from orders when the plugin is deleted', 'performant-purchase-orders' ) ) ),
 		);
 	}
 
@@ -188,7 +188,7 @@ final class Settings {
 	public static function validate_terms( $raw ) {
 		$clean = sanitize_textarea_field( (string) $raw );
 		if ( mb_strlen( $clean ) > self::TERMS_MAX ) {
-			throw new InvalidArgumentException( 'The terms text can be up to 500 characters.' );
+			throw new InvalidArgumentException( esc_html__( 'The terms text can be up to 500 characters.', 'performant-purchase-orders' ) );
 		}
 		return $clean;
 	}

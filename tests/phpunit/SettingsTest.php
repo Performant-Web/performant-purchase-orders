@@ -22,8 +22,21 @@ class SettingsTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down() {
+		remove_filter( 'gettext', array( $this, 'shout_our_strings' ), 10 );
 		delete_option( Settings::OPTION );
 		parent::tear_down();
+	}
+
+	/**
+	 * Upper-cases only our own text domain, so a test can see that our strings went through __().
+	 *
+	 * @param string $translation The translated text.
+	 * @param string $text        The original text.
+	 * @param string $domain      The text domain.
+	 * @return string
+	 */
+	public function shout_our_strings( $translation, $text, $domain ) {
+		return 'performant-purchase-orders' === $domain ? strtoupper( $translation ) : $translation;
 	}
 
 	public function test_defaults_when_no_option_is_stored() {
@@ -147,5 +160,20 @@ class SettingsTest extends WP_UnitTestCase {
 		$this->assertSame( 500, $fields['terms']['custom_attributes']['maxlength'] );
 		$this->assertSame( 'wc-enhanced-select', $fields['roles']['class'] );
 		$this->assertSame( wp_roles()->get_names(), $fields['roles']['options'] );
+	}
+
+	public function test_admin_strings_and_the_terms_error_are_translatable() {
+		add_filter( 'gettext', array( $this, 'shout_our_strings' ), 10, 3 );
+
+		$fields = Settings::form_fields();
+		$this->assertSame( 'TITLE', $fields['title']['title'] );
+		$this->assertSame(
+			'ALSO REMOVE PURCHASE ORDER NUMBERS FROM ORDERS WHEN THE PLUGIN IS DELETED',
+			$fields['remove_numbers']['label']
+		);
+
+		$this->expectException( InvalidArgumentException::class );
+		$this->expectExceptionMessage( 'THE TERMS TEXT CAN BE UP TO 500 CHARACTERS.' );
+		Settings::validate_terms( str_repeat( 'a', 501 ) );
 	}
 }
