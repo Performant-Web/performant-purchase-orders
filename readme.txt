@@ -13,6 +13,29 @@ Let customers you approve order on account: a purchase order number at checkout,
 
 Performant Purchase Orders is in development and not yet released.
 
+== Frequently Asked Questions ==
+
+= How do invoice and other plugins read the purchase order number? =
+
+Use the function `perfpo_get_po_number( $order )`. It takes a WC_Order or an order id and returns the purchase order number as a string, or an empty string when the buyer gave none:
+
+`$number = function_exists( 'perfpo_get_po_number' ) ? perfpo_get_po_number( $order ) : '';`
+
+The number is also stored in the order meta key `_perfpo_po_number`: one string, up to 50 characters, empty when the buyer gave none.
+
+Filters:
+
+* `perfpo_user_is_approved( bool $approved, int $user_id )`: decides whether a customer may use Pay on account. The default is the stored answer.
+* `perfpo_order_po_number( string $number, WC_Order $order )`: changes the number that `perfpo_get_po_number()` returns.
+* `perfpo_po_number_max_length` (default 50): the longest number allowed, in characters.
+
+Actions:
+
+* `perfpo_order_placed( WC_Order $order, string $number )`: fires after an order is placed with Pay on account.
+* `perfpo_po_number_saved( WC_Order $order, string $old, string $new )`: fires after shop staff change the number on an order.
+
+Templates: the checkout field is `checkout/po-field.php` and the number on the order pages and emails is `order/po-number.php`. To change either, copy it to `performant-purchase-orders/checkout/po-field.php` or `performant-purchase-orders/order/po-number.php` in your theme and edit the copy.
+
 == Changelog ==
 
 = 0.1.0 =
