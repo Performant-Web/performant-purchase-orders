@@ -241,7 +241,7 @@ No custom table. No transient. No log.
 | Orders list | +0 queries for the column on HPOS (meta read in WooCommerce's own order load); search adds one meta match | a test on the Orders list with 50 orders |
 | Users list | +1 query for the approval column of the page's users (one batch, not one per row) | a test on the Users list with 50 users |
 | Background work | none | |
-| **v0.2** A REST orders request (F7) | +0 queries for reading (the meta comes with WooCommerce's own order load); +2 queries for a write that changes the number (the write and the note); no code of ours on a REST request that is not for orders | a test on the orders endpoints with 50 orders |
+| **v0.2** A REST orders request (F7) | +0 queries for reading (the meta comes with WooCommerce's own order load); +3 queries for a write that changes the number (the meta write and the note, which is a WordPress comment; comment counting is deferred around it, which saves the recount; measured, the note stays); no code of ours on a REST request that is not for orders | a test on the orders endpoints with 50 orders |
 
 Time budgets are recorded in the nightly run and the release check, not a PR gate.
 
@@ -274,7 +274,7 @@ Time budgets are recorded in the nightly run and the release check, not a PR gat
 | §13 | PHPUnit `PrivacyTest` | the exporter returns the number and approval; the eraser removes them |
 | §14 | PHPUnit `LifecycleTest` | activation, upgrade, uninstall with and without orders |
 | **v0.2** F7, Must never 4 and 7 | PHPUnit `RestFieldsTest` | the field is in the schema, a single order and the list; valid write, empty write (cleared with note), no field sent (untouched), 51 characters, line break, tags give the 400 and the F2 message without the number; read-only and no-rights users cannot write; the filtered value is returned; there is no query parameter of ours |
-| **v0.2** F7, Must never 8, §10 | budget test | a REST orders list of 50 orders adds no query; a request to another REST namespace loads none of our REST code |
+| **v0.2** F7, Must never 8, §10 | budget test | a REST orders list of 50 orders adds no query; a write that changes the number adds 3; a request to another REST namespace loads none of our REST code |
 | **v0.2** F7 | Playwright `rest-orders.spec` | with an API key that may edit orders, a created order returns the number sent, an update changes it with its note visible on the order screen, and a bad number is refused |
 
 Edge cases to test: a cart with a subscription or a product that WooCommerce says needs payment; an order total of 0; a coupon that makes the total 0; a customer who changes the payment method three times before ordering; a number with a leading or trailing space or emoji; the same number on two orders; a customer deleted after ordering; a refund of an on-hold order; a theme that hides the field (the server still requires the number when required); a second gateway chosen after a failed number; an admin-created order for an approved customer; a conflicting plugin that adds its own pay-by-invoice method; multisite with the plugin network-activated; HPOS on and off.

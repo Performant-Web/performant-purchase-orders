@@ -76,7 +76,24 @@ final class OrderMeta {
 
 		self::set( $order, $new_number );
 		$order->save();
+		self::record_change( $order, $old, $new_number );
+		return true;
+	}
 
+	/**
+	 * After a changed number is saved: adds the private note and fires perfpo_po_number_saved. Does not save.
+	 *
+	 * @param WC_Order $order      The order.
+	 * @param string   $old        The previous number, or an empty string.
+	 * @param string   $new_number The new number, or an empty string.
+	 * @return void
+	 */
+	public static function record_change( WC_Order $order, string $old, string $new_number ): void {
+		if ( $old === $new_number ) {
+			return;
+		}
+		// The note is a comment; counting comments once per note costs a COUNT and an UPDATE we can skip (SPEC §10).
+		wp_defer_comment_counting( true );
 		$none = __( 'none', 'performant-purchase-orders' );
 		$order->add_order_note(
 			/* translators: 1: the old purchase order number, or "none". 2: the new one, or "none". */
@@ -84,6 +101,7 @@ final class OrderMeta {
 			0,
 			true
 		);
+		wp_defer_comment_counting( false );
 
 		/**
 		 * Fires after staff change an order's PO number.
@@ -93,6 +111,5 @@ final class OrderMeta {
 		 * @param string   $new_number The new number, or an empty string.
 		 */
 		do_action( 'perfpo_po_number_saved', $order, $old, $new_number );
-		return true;
 	}
 }
