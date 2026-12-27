@@ -112,11 +112,50 @@ class RestBudgetTest extends WP_UnitTestCase {
 		$this->assertSame( 3, $with - $without, 'A number change: the meta write and the note, comment counting deferred (SPEC §10).' );
 	}
 
+	/**
+	 * Takes the five RestFields hooks off, leaving the plugin's rest_pre_dispatch loader in place.
+	 */
+	private function without_rest_fields_hooks(): void {
+		remove_filter( 'woocommerce_rest_prepare_shop_order_object', array( RestFields::class, 'add_to_response' ) );
+		remove_filter( 'rest_endpoints', array( RestFields::class, 'defer_validation' ) );
+		remove_filter( 'woocommerce_rest_pre_insert_shop_order_object', array( RestFields::class, 'validate_request' ) );
+		remove_filter( 'woocommerce_rest_insert_shop_order_object', array( RestFields::class, 'record_from_request' ) );
+		remove_filter( 'woocommerce_rest_pre_insert_shop_order_object', array( RestFields::class, 'set_from_request' ), 20 );
+	}
+
+	/**
+	 * Whether RestFields has put its hooks on WooCommerce's order responses and requests.
+	 */
+	private function rest_fields_hooks_registered(): bool {
+		return has_filter( 'woocommerce_rest_prepare_shop_order_object', array( RestFields::class, 'add_to_response' ) ) !== false
+			|| has_filter( 'rest_endpoints', array( RestFields::class, 'defer_validation' ) ) !== false
+			|| has_filter( 'woocommerce_rest_pre_insert_shop_order_object', array( RestFields::class, 'validate_request' ) ) !== false
+			|| has_filter( 'woocommerce_rest_insert_shop_order_object', array( RestFields::class, 'record_from_request' ) ) !== false
+			|| has_filter( 'woocommerce_rest_pre_insert_shop_order_object', array( RestFields::class, 'set_from_request' ) ) !== false;
+	}
+
+	/**
+	 * Asserts on hooks rather than on whether the class is loaded: a class loaded by an earlier test stays loaded
+	 * for the whole PHP process, so only the hooks show what this request did.
+	 */
 	public function test_another_namespace_loads_none_of_our_rest_code() {
-		if ( class_exists( RestFields::class, false ) ) {
-			$this->markTestSkipped( 'RestFields was loaded by an earlier test in this process.' );
-		}
+		$this->without_rest_fields_hooks();
+		$loaded_before = class_exists( RestFields::class, false );
+
 		$this->cost( 'GET', '/wp/v2/posts' );
-		$this->assertFalse( class_exists( RestFields::class, false ) );
+
+		$this->assertFalse( $this->rest_fields_hooks_registered(), 'A request to another namespace registers none of RestFields\' hooks.' );
+		if ( ! $loaded_before ) {
+			$this->assertFalse( class_exists( RestFields::class, false ), 'A request to another namespace does not load RestFields.' );
+		}
+	}
+
+	public function test_an_orders_request_registers_the_rest_fields_hooks() {
+		$this->without_rest_fields_hooks();
+		$this->assertFalse( $this->rest_fields_hooks_registered(), 'Setup: the hooks were removed.' );
+
+		$this->cost( 'GET', '/wc/v3/orders', array( 'per_page' => 1 ) );
+
+		$this->assertTrue( $this->rest_fields_hooks_registered(), 'An orders request registers RestFields, so the namespace test above can fail.' );
 	}
 }
