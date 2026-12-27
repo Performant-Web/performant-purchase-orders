@@ -11,7 +11,8 @@ import type { RestKey } from './utils/lab';
 const REFUSAL = 'The purchase order number is too long or has characters that are not allowed.';
 
 test.describe( 'REST orders', () => {
-	let key: RestKey;
+	// Undefined until beforeAll has made the key; afterAll must cope with that.
+	let key: RestKey | undefined;
 	let orderId = 0;
 
 	test.beforeAll( async ( { requestUtils } ) => {
@@ -21,22 +22,47 @@ test.describe( 'REST orders', () => {
 		key = restKeyCreate( 'lab-manager' );
 	} );
 
+	// Each step runs even when an earlier one throws, so the lab is always left off. The first error is raised
+	// after all of them, and a beforeAll that failed before the key existed adds no error of its own.
 	test.afterAll( () => {
-		if ( orderId ) {
-			testsCli( `wp eval 'wc_get_order( ${ orderId } )->delete( true );'` );
+		const steps: Array< () => void > = [
+			() => {
+				if ( orderId ) {
+					testsCli( `wp eval 'wc_get_order( ${ orderId } )->delete( true );'` );
+				}
+			},
+			() => {
+				if ( key ) {
+					restKeyRemove( key.id );
+				}
+			},
+			removeStore,
+			labOff,
+		];
+		const errors: unknown[] = [];
+		for ( const step of steps ) {
+			try {
+				step();
+			} catch ( error ) {
+				errors.push( error );
+			}
 		}
-		restKeyRemove( key.id );
-		removeStore();
-		labOff();
+		if ( errors.length > 0 ) {
+			throw errors[ 0 ];
+		}
 	} );
 
 	test( 'creates, updates and refuses a number through the REST API', async ( { browser, baseURL } ) => {
+		if ( ! key ) {
+			throw new Error( 'No REST key: beforeAll did not create one.' );
+		}
+		const creds: RestKey = key;
 		const origin = String( baseURL );
 		const endpoint = new URL( '/wp-json/wc/v3/orders', origin ).href;
 		// No browser session: the requests carry only the signed key.
 		const api = await request.newContext( { baseURL: origin, storageState: { cookies: [], origins: [] } } );
 
-		const created = await api.post( restSignedUrl( 'POST', endpoint, key ), {
+		const created = await api.post( restSignedUrl( 'POST', endpoint, creds ), {
 			data: { payment_method: 'perfpo_account', status: 'on-hold', perfpo_po_number: 'PO-6001' },
 		} );
 		expect( created.status() ).toBe( 201 );
@@ -44,7 +70,7 @@ test.describe( 'REST orders', () => {
 		orderId = order.id;
 		expect( order.perfpo_po_number ).toBe( 'PO-6001' );
 
-		const orderUrl = restSignedUrl( 'PUT', `${ endpoint }/${ order.id }`, key );
+		const orderUrl = restSignedUrl( 'PUT', `${ endpoint }/${ order.id }`, creds );
 		const updated = await api.put( orderUrl, { data: { perfpo_po_number: 'PO-6002' } } );
 		expect( updated.status() ).toBe( 200 );
 		expect( ( ( await updated.json() ) as { perfpo_po_number: string } ).perfpo_po_number ).toBe( 'PO-6002' );
@@ -60,7 +86,7 @@ test.describe( 'REST orders', () => {
 		await page.goto( edit );
 		await expect( page.getByText( 'PO number changed from PO-6001 to PO-6002.' ) ).toBeVisible();
 
-		const refused = await api.put( restSignedUrl( 'PUT', `${ endpoint }/${ order.id }`, key ), {
+		const refused = await api.put( restSignedUrl( 'PUT', `${ endpoint }/${ order.id }`, creds ), {
 			data: { perfpo_po_number: 'PO<b>1</b>' },
 		} );
 		expect( refused.status() ).toBe( 400 );
