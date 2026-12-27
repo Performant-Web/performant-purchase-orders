@@ -65,8 +65,9 @@ final class Plugin {
 		// The number in WooCommerce's order export and anonymisation; the approval's exporter and eraser (SPEC 13).
 		Privacy::register();
 
-		// The PO number in WooCommerce's REST order responses (F7); RestFields loads when the hook fires.
-		add_action( 'rest_api_init', array( Rest\RestFields::class, 'register' ) );
+		// The PO number in WooCommerce's REST order responses (F7). rest_api_init runs for every REST request, so
+		// RestFields loads only when a request for the orders endpoints is about to be dispatched (SPEC §10).
+		add_filter( 'rest_pre_dispatch', array( self::class, 'load_rest_fields' ), 10, 3 );
 
 		// The PO number box on the order edit screen (F4).
 		if ( is_admin() ) {
@@ -102,5 +103,20 @@ final class Plugin {
 			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', PERFPO_FILE, true );
 			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', PERFPO_FILE, true );
 		}
+	}
+
+	/**
+	 * Loads RestFields for a request to the wc/v3 orders endpoints; any other REST request loads none of it.
+	 *
+	 * @param mixed $result  The pre-dispatch result, passed through.
+	 * @param mixed $server  The REST server.
+	 * @param mixed $request The request.
+	 * @return mixed
+	 */
+	public static function load_rest_fields( $result, $server = null, $request = null ) {
+		if ( $request instanceof \WP_REST_Request && 0 === strpos( $request->get_route(), '/wc/v3/orders' ) ) {
+			Rest\RestFields::register();
+		}
+		return $result;
 	}
 }

@@ -26,6 +26,14 @@ final class RestFields {
 	public const FIELD = 'perfpo_po_number';
 
 	/**
+	 * The number the order had before this request set it, until the note is recorded. One request handles one
+	 * order, and WooCommerce may reload the order object between the two hooks, so it is not keyed by object.
+	 *
+	 * @var string|null
+	 */
+	private static $old = null;
+
+	/**
 	 * Hooked on rest_api_init: the schema (OPTIONS and the orders' schema) and the response filter.
 	 *
 	 * WooCommerce has no order-schema filter; register_rest_field() is the supported way into it. The value is
@@ -48,7 +56,8 @@ final class RestFields {
 		add_filter( 'woocommerce_rest_prepare_shop_order_object', array( self::class, 'add_to_response' ), 10, 3 );
 		add_filter( 'rest_endpoints', array( self::class, 'defer_validation' ) );
 		add_filter( 'woocommerce_rest_pre_insert_shop_order_object', array( self::class, 'validate_request' ), 10, 2 );
-		add_action( 'woocommerce_rest_insert_shop_order_object', array( self::class, 'save_from_request' ), 10, 2 );
+		add_filter( 'woocommerce_rest_pre_insert_shop_order_object', array( self::class, 'set_from_request' ), 20, 2 );
+		add_action( 'woocommerce_rest_insert_shop_order_object', array( self::class, 'record_from_request' ), 10, 1 );
 	}
 
 	/**
@@ -96,19 +105,37 @@ final class RestFields {
 	}
 
 	/**
-	 * After WooCommerce saved the order: set the number through OrderMeta::change() (note and action included).
+	 * Before WooCommerce saves: set the number on the order object, so its own single save writes it (no second
+	 * save and reload, SPEC §10). The old number is kept for the note recorded after the save.
 	 *
-	 * @param mixed $order   The saved order.
+	 * @param mixed $order   The order being prepared.
 	 * @param mixed $request The request.
+	 * @return mixed
 	 */
-	public static function save_from_request( $order, $request = null ): void {
+	public static function set_from_request( $order, $request = null ) {
 		if ( ! $order instanceof WC_Order || ! $request instanceof WP_REST_Request || ! isset( $request[ self::FIELD ] ) ) {
-			return;
+			return $order;
 		}
 		$number = PoNumber::validate( $request[ self::FIELD ], false );
 		if ( is_string( $number ) ) {
-			OrderMeta::change( $order, $number );
+			self::$old = OrderMeta::get( $order );
+			OrderMeta::set( $order, $number );
 		}
+		return $order;
+	}
+
+	/**
+	 * After WooCommerce saved the order: the note and the action for a changed number (OrderMeta::record_change()).
+	 *
+	 * @param mixed $order   The saved order.
+	 */
+	public static function record_from_request( $order ): void {
+		if ( ! $order instanceof WC_Order || null === self::$old ) {
+			return;
+		}
+		$old       = self::$old;
+		self::$old = null;
+		OrderMeta::record_change( $order, $old, OrderMeta::get( $order ) );
 	}
 
 	/**
