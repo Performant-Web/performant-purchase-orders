@@ -201,7 +201,7 @@ v1 is done when every box is checked.
 | An order's PO number | order meta `_perfpo_po_number` (HPOS or classic; one string, up to 50 characters) | none | **no**: orders are the store's accounting records, and the number stays on them |
 | Schema version | option `perfpo_db_version` (autoload on; CORE C12) | set on activation | yes |
 
-No custom table. No transient. No log.
+No custom table. No log. One short-lived transient, `perfpo_bulk_{user id}` (per site on multisite): the counts of the user's last Users-list bulk action, kept 5 minutes, shown once and then deleted, read only when the Users list is opened with the `perfpo_bulk` marker in the address (no counts in the address), so a plain Users list adds no query. It expires by itself and uninstall does not delete it.
 
 - **Hooks and routes.** No REST route of our own. The routes that carry our data, and who may use them:
 

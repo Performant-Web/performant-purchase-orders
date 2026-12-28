@@ -18,7 +18,7 @@ use WP_UnitTestCase;
 class UserScreensTest extends WP_UnitTestCase {
 
 	public function tear_down() {
-		unset( $_POST['perfpo_approve_nonce'], $_POST['perfpo_approved'], $_GET['perfpo_done'], $_GET['perfpo_action'] );
+		unset( $_POST['perfpo_approve_nonce'], $_POST['perfpo_approved'], $_GET['perfpo_done'], $_GET['perfpo_action'], $_GET['perfpo_bulk'] );
 		unset( $GLOBALS['pagenow'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		UserScreens::reset();
 		parent::tear_down();
@@ -108,7 +108,7 @@ class UserScreensTest extends WP_UnitTestCase {
 		$this->as_role( 'shop_manager' );
 
 		$url = UserScreens::handle_bulk( 'users.php', 'perfpo_approve', $ids );
-		$this->assertSame( 'users.php', $url, 'The redirect carries no counts.' );
+		$this->assertSame( 'users.php?perfpo_bulk=1', $url, 'The redirect carries a marker, no counts.' );
 		foreach ( $ids as $id ) {
 			$this->assertTrue( Approval::is_flagged( $id ) );
 		}
@@ -140,6 +140,7 @@ class UserScreensTest extends WP_UnitTestCase {
 		$ids = self::factory()->user->create_many( 2, array( 'role' => 'customer' ) );
 		$this->as_role( 'shop_manager' );
 		UserScreens::handle_bulk( 'users.php', 'perfpo_approve', $ids );
+		$_GET['perfpo_bulk'] = '1';
 
 		$first = $this->render_notice_on_users_list();
 		$this->assertStringContainsString( '2 users approved', $first );
@@ -152,7 +153,20 @@ class UserScreensTest extends WP_UnitTestCase {
 		UserScreens::handle_bulk( 'users.php', 'perfpo_approve', $ids );
 
 		$this->as_role( 'customer' );
+		$_GET['perfpo_bulk'] = '1';
 		$this->assertSame( '', $this->render_notice_on_users_list() );
+	}
+
+	public function test_users_list_without_the_marker_reads_no_stored_result() {
+		global $wpdb;
+		$ids = self::factory()->user->create_many( 2, array( 'role' => 'customer' ) );
+		$this->as_role( 'shop_manager' );
+		UserScreens::handle_bulk( 'users.php', 'perfpo_approve', $ids );
+
+		wp_cache_flush(); // As on a site without an object cache, where each request starts cold.
+		$before = $wpdb->num_queries;
+		$this->assertSame( '', $this->render_notice_on_users_list() );
+		$this->assertSame( 0, $wpdb->num_queries - $before, 'A plain Users list adds no query (SPEC §10).' );
 	}
 
 	public function test_column_costs_one_query_for_fifty_users() {

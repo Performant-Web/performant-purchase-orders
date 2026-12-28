@@ -222,7 +222,9 @@ final class UserScreens {
 			),
 			5 * MINUTE_IN_SECONDS
 		);
-		return $redirect_to;
+		// A bare marker, no counts: it lets the notice read the stored result only after a bulk action,
+		// so a plain Users list adds no query (SPEC §10).
+		return add_query_arg( 'perfpo_bulk', '1', $redirect_to );
 	}
 
 	/**
@@ -239,7 +241,7 @@ final class UserScreens {
 	 */
 	public static function render_notice(): void {
 		global $pagenow;
-		if ( 'users.php' !== $pagenow || ! self::can_manage() ) {
+		if ( 'users.php' !== $pagenow || ! isset( $_GET['perfpo_bulk'] ) || ! self::can_manage() ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A marker only; the counts come from the stored result.
 			return;
 		}
 		$result = get_transient( self::result_key() );
