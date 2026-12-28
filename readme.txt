@@ -56,7 +56,7 @@ Templates: the checkout field is `checkout/po-field.php` and the number on the o
 * Initial release.
 * Pay on account payment method under WooCommerce → Settings → Payments. It is offered only to customers you approve, and the order is checked again when it is placed. Orders are put on hold with a note and the purchase order number; stock is reduced as for any on-hold order. It never takes or refunds money.
 * Approve customers one at a time on their profile, in bulk from the Users list, or by role in the method's settings. Nothing is approved on install, and the method stays off until you enable it.
-* Multisite: approval is per site. A customer approved on one site is not approved on another.
+* Multisite: approval is per site. A customer approved on one site is not approved on another. On multisite a shop manager needs the promote-users capability to approve members of that site.
 * Requires WooCommerce 11.2 or newer. On an older WooCommerce, a notice on the Plugins screen and nothing else runs.
 * Copy diagnostics: a Performant Purchase Orders section in Tools → Site Health → Info, copied with the site info. It lists the plugin's settings and two counts. It never includes PO numbers, names, emails or the terms text.
 * Suggested privacy-policy text under Settings → Privacy.
