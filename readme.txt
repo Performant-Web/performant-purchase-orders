@@ -11,7 +11,13 @@ Let customers you approve order on account: a purchase order number at checkout,
 
 == Description ==
 
-Performant Purchase Orders is in development and not yet released.
+Performant Purchase Orders adds a Pay on account payment method for the business customers you approve. Only approved customers see it. At checkout they enter their company's purchase order number, and they see your payment terms. The order is put on hold until you have been paid. The plugin never takes, charges or refunds money.
+
+The purchase order number is shown on the order screen, in the Orders list (where you can search for it), on the order-received page, on the customer's order page and in every order email. WooCommerce's REST API and a function for invoice plugins can read it too.
+
+== External services ==
+
+This plugin makes no requests to other services and sends nothing off your site.
 
 == Frequently Asked Questions ==
 
@@ -47,17 +53,19 @@ Templates: the checkout field is `checkout/po-field.php` and the number on the o
 == Changelog ==
 
 = 0.1.0 =
-* In development.
-* New: the purchase order number in WooCommerce's REST API (`perfpo_po_number`).
+* Initial release.
+* Pay on account payment method under WooCommerce → Settings → Payments. It is offered only to customers you approve, and the order is checked again when it is placed. Orders are put on hold with a note and the purchase order number; stock is reduced as for any on-hold order. It never takes or refunds money.
+* Approve customers one at a time on their profile, in bulk from the Users list, or by role in the method's settings. Nothing is approved on install, and the method stays off until you enable it.
+* Multisite: approval is per site. A customer approved on one site is not approved on another.
+* Requires WooCommerce 11.2 or newer. On an older WooCommerce, a notice on the Plugins screen and nothing else runs.
 * Copy diagnostics: a Performant Purchase Orders section in Tools → Site Health → Info, copied with the site info. It lists the plugin's settings and two counts. It never includes PO numbers, names, emails or the terms text.
-* Activation records the data version and the method's settings, switched off: the method stays off and no one is approved until you choose.
-* Needs WooCommerce 11.2 or newer; otherwise a notice on the Plugins screen and nothing else runs.
 * Suggested privacy-policy text under Settings → Privacy.
-* On multisite, a site's administrator can approve only members of that site; a shop manager needs the promote users capability to approve anyone there.
-* Pay on account payment method under WooCommerce → Settings → Payments. Offered only to customers you approve and checked again when the order is placed. Orders are put on hold with a note and the purchase order number; stock is reduced as for any on-hold order. It never takes or refunds money.
 * Classic checkout and Pay for order: the method shows your terms and a "Purchase order number" field, required or optional. A missing or invalid number, or a customer no longer approved, is refused before any order is created. Themes can override the field in `performant-purchase-orders/checkout/po-field.php`.
 * Block checkout: the method shows your terms and the "Purchase order number" field, required or optional. A missing or invalid number, or a customer not approved, is refused before the order is placed, including a checkout request sent by hand.
 * The purchase order number on the order-received page, My Account → View order and every order email, and your terms on the order-received page and the customer's on-hold email. Nothing is shown when an order has no number. Themes can override it in `performant-purchase-orders/order/po-number.php`.
 * Uninstall removes the settings, every approval and the data version, on every site of a network. Purchase order numbers stay on orders unless you tick "Also remove purchase order numbers from orders" in the method's settings before deleting the plugin; each site of a network decides for its own orders.
 * Privacy tools: the purchase order number is in WooCommerce's order export and is removed when WooCommerce anonymises the order; a customer's approval on this site is exported and erased with their personal data.
 * Order screen: a "Purchase order" box where shop staff edit the PO number, with an order note of the change. It is also there on orders you create in the admin.
+* Orders list: a "Purchase order number" column, and a search that finds an order by its number (whole or part).
+* WooCommerce's REST API: the `perfpo_po_number` field on the `wc/v3` orders endpoints, read and written under the same rules as the order screen. See the FAQ.
+* Developers: the `perfpo_get_po_number()` function, the `perfpo_user_is_approved`, `perfpo_order_po_number` and `perfpo_po_number_max_length` filters, and the `perfpo_order_placed` and `perfpo_po_number_saved` actions. See the FAQ.
