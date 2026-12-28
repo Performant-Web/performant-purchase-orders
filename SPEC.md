@@ -88,7 +88,7 @@ Each rule has a test in §12.
 3. **Change an order's status to anything but on hold,** or complete or finish an order on its own, including a virtual or downloadable one.
 4. **Trust the browser.** The chosen payment method, the PO number and whether the field is required are checked again on the server when the order is placed.
 5. **Make an outside request,** load anything from another host, or send any data to us.
-6. **Approve anyone by itself.** Approval is only ever set by a person with `manage_woocommerce` (or by the owner's role setting). Nothing is approved on install, on import or on registration.
+6. **Approve anyone by itself.** Approval is only ever set by a person with `manage_woocommerce` who may edit that user (`edit_user`; on multisite, `promote_user` for a member of this site, as `src/Approval.php` `may_edit()` checks) (or by the owner's role setting). Nothing is approved on install, on import or on registration.
 7. **Put the PO number in a URL, a log, an error message shown to another customer, or a page that is cached for others.**
 8. **Slow other pages.** On a page that is not the cart, checkout, order, My Account order view or an admin order screen, the plugin runs no query and loads no file of its own (§10).
 9. **Remove or rewrite a PO number the buyer entered,** except the shop staff's own edit (F4) or WooCommerce's personal-data eraser (§13).
@@ -170,7 +170,7 @@ v1 is done when every box is checked.
 6. **F6: Settings and approval.** The owner sets the method up.
    - [ ] Given a user with `manage_woocommerce`, when they open WooCommerce → Settings → Payments → Pay on account, then they can set: enabled, title (default "Pay on account"), terms text (up to 500 characters, plain text), PO number field (required, optional; default required), and the roles that are always approved (default none).
    - [ ] Given a user without `manage_woocommerce`, then the settings and the approval controls are not shown and a hand-made post is refused (403).
-   - [ ] Given a user's profile, when staff tick "Approved to pay on account" and save, then the customer is approved on this site only; when they untick it, then not.
+   - [ ] Given a user's profile, when staff tick "Approved to pay on account" and save, then the customer is approved on this site only; when they untick it, then not. Staff need `manage_woocommerce` and `edit_user` for that user (on multisite, `promote_user` for a member of this site also qualifies).
    - [ ] Given the Users list, when staff select users and choose "Approve for pay on account" or "Remove approval", then it applies to the selected users and a count notice is shown; there is a column showing "Approved" for approved users.
    - [ ] Given a fresh install, then no one is approved and the method is disabled until the owner enables it.
 7. **F7: The PO number in the REST API.** **v0.2.** Order tools and invoice services that use WooCommerce's REST API (`wc/v3` orders) read and set the number. No route of our own; the field is added to WooCommerce's order responses.
@@ -210,7 +210,7 @@ No custom table. No transient. No log.
 | classic checkout post (`?wc-ajax=checkout`) with `payment_method=perfpo_account` and `perfpo_po_number` (F1, F2) | the customer placing the order | validates, places the order on hold | not approved: "Pay on account is not available for your account."; bad number: the F2 messages; no order is placed |
 | `POST /wc/store/v1/checkout` with `payment_method=perfpo_account` and `payment_data` `perfpo_po_number` (F1, F2) | the customer placing the order | the same as the classic post | the same messages as a payment error |
 | the order screen's save (F4) | shop staff (`edit_shop_orders`) | saves the edited number | 403 without the capability or nonce; a bad number: the F2 message, nothing saved |
-| profile save and the Users bulk action (F6) | `manage_woocommerce` on this site (the controls are shown only to it); approval is stored per site, so approving a user on one site does not approve them on another | sets or removes approval | 403 without the capability or nonce |
+| profile save and the Users bulk action (F6) | `manage_woocommerce`, and `edit_user` for that user; on multisite, `promote_user` for a member of this site also qualifies (`src/Approval.php` `may_edit()`). The controls are shown only to them. Approval is stored per site, so approving a user on one site does not approve them on another | sets or removes approval | 403 without the capability or nonce |
 | gateway settings save (F6) | `manage_woocommerce` | saves the settings | WooCommerce's own settings checks |
 
 - **Hooks for developers** (public API). Function `perfpo_get_po_number( WC_Order|int $order ): string`. Filters: `perfpo_user_is_approved( bool $approved, int $user_id )` (default the stored answer); `perfpo_order_po_number( string $number, WC_Order $order )`; `perfpo_po_number_max_length` (50). Actions: `perfpo_order_placed( WC_Order $order, string $number )` after an order is placed with this method; `perfpo_po_number_saved( WC_Order $order, string $old, string $new )` after staff edit. These are the only public names; they are documented in the readme.
@@ -251,7 +251,7 @@ Time budgets are recorded in the nightly run and the release check, not a PR gat
 
 - Versions: `research/PRODUCTION_PROFILE.md` floors and matrix.
 - Runs alongside: the conflict set, WooCommerce's own payment methods, and a second plugin that also adds a pay-by-invoice method (both are listed side by side; ours never hides theirs). Page builders that restyle checkout, caching plugins (checkout pages are never cached by WooCommerce; the plugin sends no cached output of its own), and Performant PDF Invoices and Performant Customer Portal when installed (§8 F5; they need nothing from us to work).
-- Multisite: supported, per site. Approval is stored per site (a user option); activating network-wide leaves each site's gateway settings and approvals separate (F1).
+- Multisite: supported, per site. Approval is stored per site (a user option), and who may approve is the §6 and §9 rule (`manage_woocommerce` plus `edit_user`, or on multisite `promote_user` for a member of this site); activating network-wide leaves each site's gateway settings and approvals separate (F1).
 - Block editor, classic editor, shortcodes, widgets: not used. Classic checkout (the shortcode) and block checkout are both supported.
 - WooCommerce: declares HPOS (`custom_order_tables`) and block checkout (`cart_checkout_blocks`) compatibility, and never reads orders from the posts table directly.
 
