@@ -212,27 +212,53 @@ final class UserScreens {
 				++$skipped;
 			}
 		}
-		return add_query_arg(
+		// The counts are stored for this user, not put in the URL: the notice shows only what we really did.
+		set_transient(
+			self::result_key(),
 			array(
-				'perfpo_done'    => $changed,
-				'perfpo_skipped' => $skipped,
-				'perfpo_action'  => $approve ? 'approve' : 'unapprove',
+				'approve' => $approve,
+				'done'    => $changed,
+				'skipped' => $skipped,
 			),
-			$redirect_to
+			5 * MINUTE_IN_SECONDS
 		);
+		return $redirect_to;
 	}
 
 	/**
-	 * The count notice on the Users list after a bulk action. Only counts come from the URL.
+	 * The transient key of the current user's last bulk result.
+	 *
+	 * @return string
+	 */
+	private static function result_key(): string {
+		return 'perfpo_bulk_' . get_current_user_id();
+	}
+
+	/**
+	 * The count notice on the Users list after a bulk action, shown once from the stored result.
 	 */
 	public static function render_notice(): void {
 		global $pagenow;
-		if ( 'users.php' !== $pagenow || ! isset( $_GET['perfpo_done'], $_GET['perfpo_action'] ) || ! self::can_manage() ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display of counts only.
+		if ( 'users.php' !== $pagenow || ! self::can_manage() ) {
 			return;
 		}
-		$done    = absint( $_GET['perfpo_done'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$skipped = isset( $_GET['perfpo_skipped'] ) ? absint( $_GET['perfpo_skipped'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$approve = 'approve' === sanitize_key( wp_unslash( $_GET['perfpo_action'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$result = get_transient( self::result_key() );
+		if ( ! is_array( $result ) ) {
+			return;
+		}
+		delete_transient( self::result_key() );
+		self::print_result( $result );
+	}
+
+	/**
+	 * Print the stored bulk result as a success notice.
+	 *
+	 * @param array<string, mixed> $result The approve flag, the number changed and the number skipped.
+	 */
+	private static function print_result( array $result ): void {
+		$done    = (int) ( $result['done'] ?? 0 );
+		$skipped = (int) ( $result['skipped'] ?? 0 );
+		$approve = ! empty( $result['approve'] );
 
 		$message = $approve
 			/* translators: %s: number of users. */

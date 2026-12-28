@@ -18,7 +18,8 @@ use WP_UnitTestCase;
 class UserScreensTest extends WP_UnitTestCase {
 
 	public function tear_down() {
-		unset( $_POST['perfpo_approve_nonce'], $_POST['perfpo_approved'] );
+		unset( $_POST['perfpo_approve_nonce'], $_POST['perfpo_approved'], $_GET['perfpo_done'], $_GET['perfpo_action'] );
+		unset( $GLOBALS['pagenow'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		UserScreens::reset();
 		parent::tear_down();
 	}
@@ -107,18 +108,51 @@ class UserScreensTest extends WP_UnitTestCase {
 		$this->as_role( 'shop_manager' );
 
 		$url = UserScreens::handle_bulk( 'users.php', 'perfpo_approve', $ids );
-		$this->assertStringContainsString( 'perfpo_done=3', $url );
+		$this->assertSame( 'users.php', $url, 'The redirect carries no counts.' );
 		foreach ( $ids as $id ) {
 			$this->assertTrue( Approval::is_flagged( $id ) );
 		}
 
-		$url = UserScreens::handle_bulk( 'users.php', 'perfpo_unapprove', array_slice( $ids, 0, 2 ) );
-		$this->assertStringContainsString( 'perfpo_done=2', $url );
+		UserScreens::handle_bulk( 'users.php', 'perfpo_unapprove', array_slice( $ids, 0, 2 ) );
 		$this->assertFalse( Approval::is_flagged( $ids[0] ) );
 		$this->assertTrue( Approval::is_flagged( $ids[2] ) );
 
 		$this->as_role( 'customer' );
 		$this->assertSame( 403, $this->die_code( fn() => UserScreens::handle_bulk( 'users.php', 'perfpo_approve', $ids ) ) );
+	}
+
+	private function render_notice_on_users_list(): string {
+		$GLOBALS['pagenow'] = 'users.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		ob_start();
+		UserScreens::render_notice();
+		return ob_get_clean();
+	}
+
+	public function test_url_counts_alone_print_no_notice() {
+		$this->as_role( 'shop_manager' );
+		$_GET['perfpo_done']   = '99';
+		$_GET['perfpo_action'] = 'approve';
+
+		$this->assertSame( '', $this->render_notice_on_users_list() );
+	}
+
+	public function test_bulk_notice_shows_the_stored_count_once() {
+		$ids = self::factory()->user->create_many( 2, array( 'role' => 'customer' ) );
+		$this->as_role( 'shop_manager' );
+		UserScreens::handle_bulk( 'users.php', 'perfpo_approve', $ids );
+
+		$first = $this->render_notice_on_users_list();
+		$this->assertStringContainsString( '2 users approved', $first );
+		$this->assertSame( '', $this->render_notice_on_users_list() );
+	}
+
+	public function test_bulk_notice_is_not_shown_to_a_user_without_the_capability() {
+		$ids = self::factory()->user->create_many( 2, array( 'role' => 'customer' ) );
+		$this->as_role( 'shop_manager' );
+		UserScreens::handle_bulk( 'users.php', 'perfpo_approve', $ids );
+
+		$this->as_role( 'customer' );
+		$this->assertSame( '', $this->render_notice_on_users_list() );
 	}
 
 	public function test_column_costs_one_query_for_fifty_users() {
