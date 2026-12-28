@@ -7,7 +7,7 @@
 | Slug | `performant-purchase-orders` (free on WordPress.org, checked 2026-12-25: the plugin page redirects, so nothing is there; recheck before submission). The repository is `performant-purchase-orders` |
 | Status | approved 2026-12-25 |
 | Category | store-operations |
-| Last updated | 2026-12-26 |
+| Last updated | 2026-12-28 |
 | Minimum versions | WordPress 6.8, PHP 8.0, WooCommerce: the current release and the one before it (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-purchase-orders.md` (figures of 2026-12-25), rechecked in §4 and §16 |
 | Prefix | `perfpo_` (options, hooks, meta); gateway id `perfpo_account`; PHP namespace `Performant\PurchaseOrders`; Store API extension namespace `performant-purchase-orders` |
@@ -112,6 +112,8 @@ All of it free: the free tier does the basic job completely. No trialware in the
 | HPOS, block checkout and multisite supported | yes |
 | Duplicate PO numbers | allowed; the same number can cover several orders |
 
+F7 (the REST API, labelled v0.2 below) is in the 0.1.0 release: it was built before launch, and the readme's changelog lists it. The v0.1 table is unchanged.
+
 **Added in v0.2** (from the *later* lines above; the v0.1 table is unchanged):
 
 | Capability | In v0.2 |
@@ -208,7 +210,7 @@ No custom table. No transient. No log.
 | classic checkout post (`?wc-ajax=checkout`) with `payment_method=perfpo_account` and `perfpo_po_number` (F1, F2) | the customer placing the order | validates, places the order on hold | not approved: "Pay on account is not available for your account."; bad number: the F2 messages; no order is placed |
 | `POST /wc/store/v1/checkout` with `payment_method=perfpo_account` and `payment_data` `perfpo_po_number` (F1, F2) | the customer placing the order | the same as the classic post | the same messages as a payment error |
 | the order screen's save (F4) | shop staff (`edit_shop_orders`) | saves the edited number | 403 without the capability or nonce; a bad number: the F2 message, nothing saved |
-| profile save and the Users bulk action (F6) | `manage_woocommerce` and `edit_user` for that user; on multisite, `promote_user` for that user also does, so a site's administrator can approve members of their site | sets or removes approval | 403 without the capability or nonce |
+| profile save and the Users bulk action (F6) | `manage_woocommerce` on this site (the controls are shown only to it); approval is stored per site, so approving a user on one site does not approve them on another | sets or removes approval | 403 without the capability or nonce |
 | gateway settings save (F6) | `manage_woocommerce` | saves the settings | WooCommerce's own settings checks |
 
 - **Hooks for developers** (public API). Function `perfpo_get_po_number( WC_Order|int $order ): string`. Filters: `perfpo_user_is_approved( bool $approved, int $user_id )` (default the stored answer); `perfpo_order_po_number( string $number, WC_Order $order )`; `perfpo_po_number_max_length` (50). Actions: `perfpo_order_placed( WC_Order $order, string $number )` after an order is placed with this method; `perfpo_po_number_saved( WC_Order $order, string $old, string $new )` after staff edit. These are the only public names; they are documented in the readme.
