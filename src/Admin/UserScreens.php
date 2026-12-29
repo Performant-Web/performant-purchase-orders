@@ -59,7 +59,7 @@ final class UserScreens {
 	 * @param \WP_User $user The user being edited.
 	 */
 	public static function render_section( $user ): void {
-		if ( ! self::can_manage() ) {
+		if ( ! Approval::can_change( $user->ID ) ) {
 			return;
 		}
 		$by_role = array() !== array_intersect( $user->roles, Settings::approved_roles() );
@@ -94,7 +94,7 @@ final class UserScreens {
 		}
 		$user_id = (int) $user_id;
 		$nonce   = sanitize_text_field( wp_unslash( $_POST['perfpo_approve_nonce'] ) );
-		if ( ! wp_verify_nonce( $nonce, 'perfpo_approve_' . $user_id ) || ! self::can_manage() ) {
+		if ( ! wp_verify_nonce( $nonce, 'perfpo_approve_' . $user_id ) || ! Approval::can_change( $user_id ) ) {
 			wp_die( esc_html__( 'You are not allowed to change this approval.', 'performant-purchase-orders' ), '', array( 'response' => 403 ) );
 		}
 		Approval::set( $user_id, ! empty( $_POST['perfpo_approved'] ) );

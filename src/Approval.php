@@ -64,6 +64,18 @@ final class Approval {
 	}
 
 	/**
+	 * Whether the current user may change this user's approval. The screens use it too, so a control is shown only to
+	 * someone whose save would be accepted.
+	 *
+	 * @param int $user_id The customer.
+	 * @return bool
+	 */
+	public static function can_change( $user_id ) {
+		$user_id = (int) $user_id;
+		return current_user_can( 'manage_woocommerce' ) && self::may_edit( $user_id ); // phpcs:ignore WordPress.WP.Capabilities.Unknown -- WooCommerce's capability.
+	}
+
+	/**
 	 * Flags or unflags a user. Only a person who can manage WooCommerce and edit that user can do it, here as well as on
 	 * the screens, so no caller can approve without the check.
 	 *
@@ -76,7 +88,7 @@ final class Approval {
 		if ( $user_id <= 0 || ! get_userdata( $user_id ) ) {
 			return false;
 		}
-		if ( ! current_user_can( 'manage_woocommerce' ) || ! self::may_edit( $user_id ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown -- WooCommerce's capability.
+		if ( ! self::can_change( $user_id ) ) {
 			return false;
 		}
 
