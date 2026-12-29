@@ -19,7 +19,7 @@ Everything the plugin writes, and where:
 | Schema version | option `perfpo_db_version` | Yes |
 | A customer's approval, one per site | user meta `{site prefix}perfpo_approved` (value `1`) | Yes, on every site of a network |
 | An order's PO number | order meta `_perfpo_po_number`: in `wc_orders_meta` with HPOS, and in `postmeta` for classic storage | Only if "Also remove purchase order numbers from orders" was ticked before deleting the plugin |
-| The Users-list bulk result notice: transient `perfpo_bulk_{user id}` (5 minutes, `src/Admin/UserScreens.php`) | No. It expires by itself after 5 minutes, and uninstall does not delete it |
+| The Users-list bulk result notice | transient `perfpo_bulk_{user id}`, 5 minutes, per site on multisite (`src/Admin/UserScreens.php`) | No. It expires by itself after 5 minutes; uninstall does not delete it |
 | Order notes such as "Pay on account. Purchase order number: …" and "PO number changed from … to …" | WooCommerce order notes (comments on the order) | No. The plugin does not delete notes. |
 
 There are no custom tables, no scheduled events, no log files and no outside requests. The one transient is the short-lived bulk result above.

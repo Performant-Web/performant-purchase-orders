@@ -200,6 +200,33 @@ class ApprovalTest extends WP_UnitTestCase {
 		$this->assertFalse( Approval::is_flagged( $outsider ) );
 	}
 
+	public function test_can_change_needs_the_capability_and_edit_rights() {
+		$customer = $this->customer();
+		$this->act_as( 'administrator' );
+		$this->assertTrue( Approval::can_change( $customer ) );
+
+		$manager = $this->customer();
+		( new \WP_User( $manager ) )->add_cap( 'manage_woocommerce' );
+		wp_set_current_user( $manager );
+		$this->assertFalse( Approval::can_change( $customer ), 'manage_woocommerce alone is not enough to edit the user.' );
+
+		wp_set_current_user( $customer );
+		$this->assertFalse( Approval::can_change( $customer ) );
+	}
+
+	public function test_can_change_on_multisite_is_true_for_a_member_only() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only: bin/check runs it in the multisite PHPUnit run.' );
+		}
+		$this->act_as( 'administrator' );
+		$member   = $this->customer();
+		$outsider = $this->customer();
+		remove_user_from_blog( $outsider, get_current_blog_id() );
+
+		$this->assertTrue( Approval::can_change( $member ) );
+		$this->assertFalse( Approval::can_change( $outsider ) );
+	}
+
 	public function test_a_flag_on_site_a_does_not_approve_on_site_b() {
 		if ( ! is_multisite() ) {
 			$this->markTestSkipped( 'Multisite only: bin/check runs it in the multisite PHPUnit run.' );

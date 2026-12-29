@@ -103,6 +103,21 @@ class UserScreensTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'perfpo_approved', ob_get_clean() );
 	}
 
+	public function test_a_manager_who_cannot_edit_the_user_sees_no_control_and_cannot_save() {
+		$target  = self::factory()->user->create_and_get( array( 'role' => 'customer' ) );
+		$manager = self::factory()->user->create( array( 'role' => 'customer' ) );
+		( new \WP_User( $manager ) )->add_cap( 'manage_woocommerce' );
+		wp_set_current_user( $manager );
+
+		ob_start();
+		UserScreens::render_section( $target );
+		$this->assertSame( '', ob_get_clean(), 'A checkbox that saves nothing is not shown.' );
+
+		$this->post( $target->ID, true );
+		$this->assertSame( 403, $this->die_code( fn() => UserScreens::save( $target->ID ) ) );
+		$this->assertFalse( Approval::is_flagged( $target->ID ) );
+	}
+
 	public function test_bulk_actions() {
 		$ids = self::factory()->user->create_many( 3, array( 'role' => 'customer' ) );
 		$this->as_role( 'shop_manager' );
