@@ -1,4 +1,5 @@
 === Performant Purchase Orders ===
+Contributors: performantweb
 Tags: purchase order, pay on account, invoice payment, b2b, woocommerce
 Requires at least: 6.8
 Tested up to: 7.2
